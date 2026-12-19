@@ -25,7 +25,7 @@
 
   const DEFAULT_COURSE_CONFIG = {
     startUnitId: "c3-u01",       // 老師設定的起始／指定單元
-    accessMode: "from_start",    // "single"（僅指定單元）| "from_start"（從指定單元起開放）| "all"（全書開放）
+    accessMode: "lesson1",       // "lesson1"（第一節課第三章14單元）| "lesson2"（第二節課第四章21單元）| "from_start" | "single" | "all"
     threadsEnabled: true,        // 隨時開啟／關閉 Threads 討論
     threadsLockMode: "readonly", // "readonly"（關閉發言但可看舊文）| "hide"（完全隱藏討論區）
     updatedAt: 0

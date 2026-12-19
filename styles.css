@@ -652,62 +652,99 @@ body.gate-locked {
   gap: 10px;
 }
 
-/* 兩大討論主題選擇卡片 */
-.prompt-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.prompt-card {
-  text-align: left;
-  background: var(--bg-subtle);
-  border: 2px solid var(--border);
+/* 兩節課快捷切換列 */
+.lesson-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
-  cursor: pointer;
-  font-family: inherit;
+  padding: 10px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.lesson-tab {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg-subtle);
   color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
   transition: all 0.16s ease;
-  position: relative;
+  text-align: left;
 }
 
-.prompt-card:hover {
+.lesson-tab:hover:not(.locked) {
   border-color: var(--accent-border);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
-.prompt-card.active {
-  background: var(--bg-card);
+.lesson-tab.active {
+  background: linear-gradient(135deg, var(--accent-soft), var(--indigo-soft));
   border-color: var(--accent);
-  box-shadow: 0 8px 22px rgba(217, 70, 143, 0.15);
+  box-shadow: 0 6px 18px rgba(217, 70, 143, 0.16);
+}
+
+.lesson-tab.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.lesson-tab-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+}
+
+.lesson-tab-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* 單一焦點討論主題大卡 */
+.prompt-hero-card {
+  background: linear-gradient(135deg, var(--accent-soft), var(--indigo-soft));
+  border: 2px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 8px 22px rgba(217, 70, 143, 0.12);
 }
 
 .prompt-card-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  margin-bottom: 7px;
+  background: var(--accent);
+  color: #fff;
+  margin-bottom: 8px;
 }
 
 .prompt-card-title {
-  font-size: 0.98rem;
+  font-size: 1.12rem;
   font-weight: 900;
   line-height: 1.4;
   margin-bottom: 6px;
+  color: var(--ink);
 }
 
 .prompt-card-desc {
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   color: var(--ink-secondary);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 /* 四角色動態可愛選擇器 */
@@ -764,11 +801,11 @@ body.gate-locked {
   color: var(--ink-muted);
 }
 
-/* 動態可愛 SVG 角色頭像 */
+/* 動態可愛全身時尚 SVG 角色立繪 */
 .cute-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  width: 78px;
+  height: 108px;
+  border-radius: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -778,48 +815,58 @@ body.gate-locked {
 }
 
 .cute-avatar.sm {
-  width: 44px;
-  height: 44px;
+  width: 62px;
+  height: 86px;
+  border-radius: 14px;
 }
 
 .cute-avatar svg {
   width: 100%;
   height: 100%;
   overflow: visible;
+  filter: drop-shadow(0 4px 8px rgba(36, 30, 26, 0.14));
 }
 
-/* 頭像活潑微動畫 */
+/* 全身角色活潑微動畫 */
 .av-bob {
-  animation: avBob 2.8s ease-in-out infinite;
-  transform-origin: center;
+  animation: avBob 2.4s ease-in-out infinite;
+  transform-origin: center bottom;
 }
 .av-blink {
-  animation: avBlink 4.2s infinite;
+  animation: avBlink 4s infinite;
   transform-origin: center;
 }
 .av-float {
-  animation: avFloat 2.2s ease-in-out infinite;
+  animation: avFloat 2.1s ease-in-out infinite;
 }
 .av-wiggle {
-  animation: avWiggle 3s ease-in-out infinite;
-  transform-origin: bottom center;
+  animation: avWiggle 2.2s ease-in-out infinite;
+  transform-origin: center;
+}
+.av-sway {
+  animation: avSway 2.8s ease-in-out infinite;
+  transform-origin: 44px 118px;
 }
 
 @keyframes avBob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-2.4px); }
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  50% { transform: translateY(-3.5px) scaleY(1.02); }
+}
+@keyframes avSway {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.2deg); }
 }
 @keyframes avBlink {
   0%, 92%, 100% { transform: scaleY(1); }
   96% { transform: scaleY(0.12); }
 }
 @keyframes avFloat {
-  0%, 100% { transform: translateY(0) scale(1); opacity: 0.9; }
-  50% { transform: translateY(-4px) scale(1.12); opacity: 1; }
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.92; }
+  50% { transform: translateY(-5px) scale(1.15); opacity: 1; }
 }
 @keyframes avWiggle {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(8deg); }
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(10deg); }
 }
 
 /* 發文輸入框 */

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261219-v1" />
+  <link rel="stylesheet" href="styles.css?v=20261219-v2" />
 </head>
 <body class="gate-locked">
 
@@ -20,7 +20,7 @@
         <div class="brand-logo" aria-hidden="true">📖</div>
         <div>
           <h1 class="brand-title">青春期談談性｜互動電子書</h1>
-          <p class="brand-sub">原書 p.114–197 · 2 大章 35 單元 × 70 個 Threads 思辨主題</p>
+          <p class="brand-sub">第一節課：第三章 14 單元 × 第二節課：第四章 21 單元 · 精選 Threads 角色思辨</p>
         </div>
       </div>
 
@@ -67,6 +67,9 @@
     </aside>
 
     <main class="reader-column">
+      <!-- 第一節課／第二節課快速切換列 -->
+      <nav class="lesson-bar" id="lessonNavBar" aria-label="課程節次切換"></nav>
+
       <!-- 精裝電子書閱讀頁 -->
       <article class="ebook-paper" id="ebookPaper" aria-label="電子書單元內文"></article>
 
@@ -145,7 +148,11 @@
       </div>
 
       <div class="teacher-setting-block">
-        <h4>📖 1. 設定學生從哪一個單元開始閱讀</h4>
+        <h4>📖 1. 設定課程節次與學生起始單元</h4>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="btn btn-sm btn-teal" onclick="applyTeacherLessonPreset(1)">📘 一鍵設定：第一節課（第三章 14 單元）</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="applyTeacherLessonPreset(2)">💖 一鍵設定：第二節課（第四章 21 單元）</button>
+        </div>
         <div class="form-grid">
           <div class="form-field full">
             <label for="teacherStartUnitSelect">指定起始／主講單元（學生登入後將自動跳轉至此單元）</label>
@@ -154,9 +161,11 @@
           <div class="form-field full">
             <label for="teacherAccessModeSelect">學生可閱讀範圍控制</label>
             <select id="teacherAccessModeSelect" class="form-select">
+              <option value="lesson1">僅開放「第一節課」（第三章 14 單元）</option>
+              <option value="lesson2">僅開放「第二節課」（第四章 21 單元）</option>
               <option value="from_start">從指定單元起往後開放閱讀（鎖定指定單元之前的章節）</option>
               <option value="single">僅鎖定「指定單一單元」（全班專注閱讀目前單元）</option>
-              <option value="all">開放全書 35 單元自由閱覽（登入後仍先跳轉至指定單元）</option>
+              <option value="all">開放兩節課全部 35 單元自由閱覽（登入後仍先跳轉至指定單元）</option>
             </select>
           </div>
         </div>
@@ -208,9 +217,9 @@
   <script src="students-auth.js?v=20261219-v1"></script>
   <script src="sync-config.js?v=20261219-v1"></script>
   <script src="cloud-sync.js?v=20261219-v1"></script>
-  <script src="data-ch3.js?v=20261219-v1"></script>
-  <script src="data-ch4a.js?v=20261219-v1"></script>
-  <script src="data-ch4b.js?v=20261219-v1"></script>
-  <script src="app.js?v=20261219-v1"></script>
+  <script src="data-ch3.js?v=20261219-v2"></script>
+  <script src="data-ch4a.js?v=20261219-v2"></script>
+  <script src="data-ch4b.js?v=20261219-v2"></script>
+  <script src="app.js?v=20261219-v2"></script>
 </body>
 </html>
