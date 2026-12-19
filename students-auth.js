@@ -10,17 +10,6 @@ const STUDENT_SESSION_KEY = "sexed_ebook_verified_student_v1";
 const TEACHER_PASS_HASH = "4cfd9d60e534cc2e69b0c245";
 
 const CLASS_OPTIONS = [
-  { code: "101", alias: "701", grade: "中一（七年級）", label: "七年一班" },
-  { code: "102", alias: "702", grade: "中一（七年級）", label: "七年二班" },
-  { code: "103", alias: "703", grade: "中一（七年級）", label: "七年三班" },
-  { code: "104", alias: "704", grade: "中一（七年級）", label: "七年四班" },
-  { code: "105", alias: "705", grade: "中一（七年級）", label: "七年五班" },
-  { code: "106", alias: "706", grade: "中一（七年級）", label: "七年六班" },
-  { code: "107", alias: "707", grade: "中一（七年級）", label: "七年七班" },
-  { code: "108", alias: "708", grade: "中一（七年級）", label: "七年八班" },
-  { code: "109", alias: "709", grade: "中一（七年級）", label: "七年九班" },
-  { code: "110", alias: "710", grade: "中一（七年級）", label: "七年十班" },
-  { code: "111", alias: "711", grade: "中一（七年級）", label: "七年十一班" },
   { code: "301", alias: "901", grade: "中三（九年級）", label: "九年一班" },
   { code: "302", alias: "902", grade: "中三（九年級）", label: "九年二班" },
   { code: "303", alias: "903", grade: "中三（九年級）", label: "九年三班" },
@@ -114,10 +103,13 @@ function normalizeClassLabel(input) {
 
 function verifyStudentCredentials(classInput, seatInput, studentIdInput, nameInput) {
   const clsLabel = normalizeClassLabel(classInput);
-  const clsCode = CLASS_LABEL_TO_CODE[clsLabel] || clsLabel;
+  const clsCode = CLASS_LABEL_TO_CODE[clsLabel] || "";
   const seatNum = String(parseInt(String(seatInput || "").trim(), 10));
   const sid = String(studentIdInput || "").trim();
   const name = String(nameInput || "").trim();
+  if (!clsCode || !/^3(0[1-9]|1[0-2])$/.test(clsCode)) {
+    return { ok: false, error: "本系統僅開放九年級（301–312）班級學生登入。" };
+  }
   if (!clsLabel || !seatNum || seatNum === "NaN" || !sid || !name) {
     return { ok: false, error: "請完整填寫班級、座號、學號與姓名四項個人資料。" };
   }

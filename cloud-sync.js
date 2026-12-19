@@ -80,7 +80,7 @@
     if (user && !user.isTeacher && user.classCode) return String(user.classCode);
     try {
       const saved = localStorage.getItem(TEACHER_CLASS_KEY);
-      if (saved && /^(1(0[1-9]|1[0-1])|3(0[1-9]|1[0-2]))$/.test(saved)) return saved;
+      if (saved && /^3(0[1-9]|1[0-2])$/.test(saved)) return saved;
     } catch (_) {}
     return "301";
   }
@@ -126,15 +126,17 @@
     } catch (_) {}
   }
 
-  // 解析角色：同時相容原生 roleId 與相容模式 group="role:xxx"
+  // 解析角色：支援五大角色（boy/girl/dad/mom/passerby），並向下相容舊資料 parent -> dad
   function resolvePostRoleId(post) {
-    const valid = new Set(["boy", "girl", "parent", "passerby"]);
+    const valid = new Set(["boy", "girl", "dad", "mom", "passerby"]);
+    let r = "";
     if (post && post.group && String(post.group).startsWith("role:")) {
-      const r = String(post.group).slice(5);
-      if (valid.has(r)) return r;
+      r = String(post.group).slice(5);
+    } else if (post && post.roleId) {
+      r = String(post.roleId);
     }
-    if (post && valid.has(post.roleId)) return post.roleId;
-    return "passerby";
+    if (r === "parent") return "dad";
+    return valid.has(r) ? r : "passerby";
   }
 
   function normalizePost(post) {
@@ -447,9 +449,9 @@
   async function publishPost(topicId, postPayload) {
     wakeFromActivity();
     const now = Date.now();
-    const roleId = ["boy", "girl", "parent", "passerby"].includes(postPayload.roleId)
+    const roleId = ["boy", "girl", "dad", "mom", "passerby"].includes(postPayload.roleId)
       ? postPayload.roleId
-      : "passerby";
+      : (postPayload.roleId === "parent" ? "dad" : "passerby");
     const post = {
       id: postPayload.id || `p_${now}_${Math.random().toString(36).slice(2, 7)}`,
       roleId,

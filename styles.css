@@ -822,8 +822,12 @@ body.gate-locked {
 .cute-avatar.role-stage-girl {
   background: linear-gradient(180deg, rgba(252, 231, 243, 0.65) 0%, rgba(220, 252, 231, 0.5) 100%);
 }
+.cute-avatar.role-stage-dad,
 .cute-avatar.role-stage-parent {
-  background: linear-gradient(180deg, rgba(254, 243, 199, 0.68) 0%, rgba(254, 215, 170, 0.42) 100%);
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.68) 0%, rgba(219, 234, 254, 0.5) 100%);
+}
+.cute-avatar.role-stage-mom {
+  background: linear-gradient(180deg, rgba(255, 237, 213, 0.7) 0%, rgba(252, 231, 243, 0.52) 100%);
 }
 .cute-avatar.role-stage-passerby {
   background: linear-gradient(180deg, rgba(237, 233, 254, 0.7) 0%, rgba(226, 232, 240, 0.52) 100%);
@@ -835,8 +839,12 @@ body.gate-locked {
 [data-theme="dark"] .cute-avatar.role-stage-girl {
   background: linear-gradient(180deg, rgba(244, 114, 182, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
 }
+[data-theme="dark"] .cute-avatar.role-stage-dad,
 [data-theme="dark"] .cute-avatar.role-stage-parent {
   background: linear-gradient(180deg, rgba(251, 191, 36, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
+}
+[data-theme="dark"] .cute-avatar.role-stage-mom {
+  background: linear-gradient(180deg, rgba(251, 146, 60, 0.15) 0%, rgba(30, 41, 59, 0.65) 100%);
 }
 [data-theme="dark"] .cute-avatar.role-stage-passerby {
   background: linear-gradient(180deg, rgba(167, 139, 250, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
@@ -885,9 +893,10 @@ body.gate-locked {
   filter: drop-shadow(0 10px 16px rgba(15, 23, 42, 0.22));
 }
 
-.role-btn:nth-child(2) .role-standee-img { animation-delay: 0.45s; }
-.role-btn:nth-child(3) .role-standee-img { animation-delay: 0.9s; }
-.role-btn:nth-child(4) .role-standee-img { animation-delay: 1.35s; }
+.role-btn:nth-child(2) .role-standee-img { animation-delay: 0.4s; }
+.role-btn:nth-child(3) .role-standee-img { animation-delay: 0.8s; }
+.role-btn:nth-child(4) .role-standee-img { animation-delay: 1.2s; }
+.role-btn:nth-child(5) .role-standee-img { animation-delay: 1.6s; }
 
 @keyframes standeeBreathe {
   0%, 100% { transform: translateY(0px) scaleY(1); }
@@ -994,7 +1003,9 @@ body.gate-locked {
 
 .role-chip.boy { background: #e0f2fe; color: #0369a1; }
 .role-chip.girl { background: #fce7f3; color: #be185d; }
+.role-chip.dad,
 .role-chip.parent { background: #fef3c7; color: #b45309; }
+.role-chip.mom { background: #ffedd5; color: #c2410c; }
 .role-chip.passerby { background: #ede9fe; color: #6d28d9; }
 
 .thread-time {

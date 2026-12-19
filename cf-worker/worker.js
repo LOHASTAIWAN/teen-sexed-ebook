@@ -18,7 +18,7 @@ const CORS_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"
 };
 
-const VALID_ROLES = new Set(["boy", "girl", "parent", "passerby"]);
+const VALID_ROLES = new Set(["boy", "girl", "dad", "mom", "parent", "passerby"]);
 const VALID_REACTIONS = new Set(["likes", "reposts", "anger"]);
 const PRESENCE_TTL_MS = 120 * 1000;
 

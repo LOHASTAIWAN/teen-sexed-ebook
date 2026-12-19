@@ -621,14 +621,10 @@
   function populateLoginClassSelect() {
     const sel = document.getElementById("loginClassSelect");
     if (!sel) return;
-    const g7 = (window.CLASS_OPTIONS || []).filter((c) => c.code.startsWith("1"));
     const g9 = (window.CLASS_OPTIONS || []).filter((c) => c.code.startsWith("3"));
     sel.innerHTML = `
-      <option value="">請選擇班級...</option>
-      <optgroup label="中一（七年級 101–111）">
-        ${g7.map((c) => `<option value="${c.code}">${c.code}（${c.label}）</option>`).join("")}
-      </optgroup>
-      <optgroup label="中三（九年級 301–312）">
+      <option value="">請選擇九年級班級...</option>
+      <optgroup label="九年級（301–312）">
         ${g9.map((c) => `<option value="${c.code}">${c.code}（${c.label}）</option>`).join("")}
       </optgroup>
     `;
