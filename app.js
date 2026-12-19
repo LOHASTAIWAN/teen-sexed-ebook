@@ -462,8 +462,8 @@
                   <div class="thread-meta">
                     <span class="thread-author">${escapeHtml(authorDisplay)}</span>
                     <span class="role-chip ${rMeta.chipClass}">角色：${rMeta.name}</span>
-                    ${post.isSeed ? `<span class="role-chip" style="background:var(--bg-subtle);color:var(--ink-muted);">情境引導</span>` : ""}
-                    <span class="thread-time">${post.isSeed ? "暖身題" : formatTime(post.createdAt)}</span>
+                    ${post.isSeed ? `<span class="role-chip" style="background:var(--bg-subtle);color:var(--ink-muted);">熱議串</span>` : ""}
+                    <span class="thread-time">${post.isSeed ? "3分鐘前" : formatTime(post.createdAt)}</span>
                   </div>
                   <div class="thread-text">${escapeHtml(post.text)}</div>
                   <div class="thread-actions">
