@@ -54,8 +54,8 @@
     const meta = getRoleMeta(safeRole);
     return `<span class="cute-avatar role-stage-${safeRole} ${sizeClass}" aria-hidden="true">
       <picture>
-        <source srcset="assets/roles/${safeRole}.webp?v=20261219-v8" type="image/webp" />
-        <img class="role-standee-img" src="assets/roles/${safeRole}.png?v=20261219-v8" alt="${meta.name}" loading="lazy" decoding="async" />
+        <source srcset="assets/roles/${safeRole}.webp?v=20261219-v10" type="image/webp" />
+        <img class="role-standee-img" src="assets/roles/${safeRole}.png?v=20261219-v10" alt="${meta.name}" loading="lazy" decoding="async" />
       </picture>
     </span>`;
   }
