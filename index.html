@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>📖🌈 青春期談談性｜平板互動電子書 × Threads 動態角色思辨教室</title>
+  <meta name="description" content="依據《這世界很亂，你得和女兒談談性》第三、四章（p.114–197）打造的平板互動電子書，含 35 個單元、70 個青少年 Threads 思辨主題、動態四角色頭像、彩虹泡泡與彩虹火焰即時特效，並搭載 Cloudflare WebSocket 零輪詢資料庫。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=20261219-v1" />
+</head>
+<body class="gate-locked">
+
+  <!-- 頂部工具列 -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <button type="button" class="btn btn-sm btn-ghost" onclick="toggleTocDrawer()" title="開啟／收合章節目錄">☰ 目錄</button>
+        <div class="brand-logo" aria-hidden="true">📖</div>
+        <div>
+          <h1 class="brand-title">青春期談談性｜互動電子書</h1>
+          <p class="brand-sub">原書 p.114–197 · 2 大章 35 單元 × 70 個 Threads 思辨主題</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <span class="cloud-badge" id="cloudStatusBadge" title="Cloudflare Workers + SQLite Durable Objects WebSocket 零輪詢省流架構">
+          <span class="cloud-dot"></span><span>Cloudflare 連線中...</span>
+        </span>
+
+        <!-- 教師專用快捷區 -->
+        <span id="teacherQuickControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-teal" id="quickThreadsToggleBtn" onclick="quickToggleThreads()">💬 Threads：開放中</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 教師設定</button>
+        </span>
+
+        <button type="button" class="btn btn-sm" id="fontBtn" onclick="cycleFontSize()" title="切換電子書閱讀字體大小">A+</button>
+        <button type="button" class="btn btn-sm" id="themeBtn" onclick="toggleThemeMode()" title="切換明亮／護眼深色模式">🌙 護眼</button>
+
+        <span id="userStatusPill" class="user-pill" style="display:none;"></span>
+        <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">🚪 登出</button>
+      </div>
+    </div>
+    <div class="reading-progress-track">
+      <div class="reading-progress-bar" id="readingProgressBar"></div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer-mask" id="mobileDrawerMask" onclick="closeMobileDrawer()"></div>
+
+  <!-- 主工作區：左側章節目錄 ＋ 右側電子書與 Threads 討論 -->
+  <div class="app-layout" id="appLayout">
+    <aside class="toc-sidebar" id="tocSidebar" aria-label="電子書章節目錄">
+      <div class="toc-header">
+        <h2 class="toc-title">📚 章節與單元目錄（35 單元）</h2>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="toggleTocDrawer()" style="padding:4px 9px;">✕</button>
+      </div>
+      <input
+        type="search"
+        class="toc-search"
+        placeholder="搜尋單元標題或關鍵字（如：初經、避孕）..."
+        oninput="handleTocSearch(this.value)"
+        aria-label="搜尋單元"
+      />
+      <div id="tocContent"></div>
+    </aside>
+
+    <main class="reader-column">
+      <!-- 精裝電子書閱讀頁 -->
+      <article class="ebook-paper" id="ebookPaper" aria-label="電子書單元內文"></article>
+
+      <!-- 班級即時 Threads 討論區 -->
+      <section class="threads-panel" id="threadsPanel" aria-label="單元 Threads 角色討論"></section>
+    </main>
+  </div>
+
+  <!-- 學生本人認證門禁彈窗（確認為本人後自動進入指定單元） -->
+  <div class="modal-backdrop open" id="loginGateModal" role="dialog" aria-modal="true" aria-labelledby="loginGateTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="loginGateTitle">🔐 班級學生本人驗證報到</h2>
+          <div style="font-size:0.82rem;color:var(--ink-muted);font-weight:600;margin-top:3px;">
+            請填寫個人資料確認為本人後，系統將帶你進入老師指定的電子書單元閱讀與討論。
+          </div>
+        </div>
+      </div>
+
+      <div id="loginErrorBox" class="error-box"></div>
+
+      <form onsubmit="handleStudentLoginSubmit(event)">
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="loginClassSelect">班級（中一 101–111 / 中三 301–312）</label>
+            <select id="loginClassSelect" class="form-select" required></select>
+          </div>
+          <div class="form-field">
+            <label for="loginSeatInput">座號</label>
+            <input id="loginSeatInput" type="number" min="1" max="50" class="form-input" placeholder="例如：5" required />
+          </div>
+          <div class="form-field">
+            <label for="loginStudentIdInput">學號</label>
+            <input id="loginStudentIdInput" type="text" class="form-input" placeholder="請輸入學號" required />
+          </div>
+          <div class="form-field full">
+            <label for="loginNameInput">真實姓名</label>
+            <input id="loginNameInput" type="text" class="form-input" placeholder="請輸入完整姓名" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;min-height:48px;font-size:0.98rem;">
+          ✅ 確認為本人，進入指定單元閱讀
+        </button>
+      </form>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--border-strong);text-align:center;">
+        <button type="button" class="btn btn-sm btn-ghost" onclick="toggleTeacherLoginBox()">
+          👑 我是指導老師（使用全校共用教師密碼登入）
+        </button>
+
+        <div id="teacherLoginBox" style="display:none;margin-top:12px;text-align:left;background:var(--bg-subtle);padding:12px;border-radius:12px;border:1px solid var(--border-strong);">
+          <label for="teacherPassInput" style="display:block;font-size:0.82rem;font-weight:800;margin-bottom:6px;">
+            請輸入教師管理密碼（與少年法庭網頁密碼相同）
+          </label>
+          <div style="display:flex;gap:8px;">
+            <input id="teacherPassInput" type="password" class="form-input" placeholder="輸入教師密碼..." onkeydown="if(event.key==='Enter'){event.preventDefault();handleTeacherLoginSubmit();}" />
+            <button type="button" class="btn btn-teal" onclick="handleTeacherLoginSubmit()">登入</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;font-size:0.75rem;color:var(--ink-muted);text-align:center;">
+        🔒 採用 SHA-256 單向雜湊驗證保護學生個資 · 下課登出僅清除平板身分，討論紀錄安全留存於雲端資料庫
+      </div>
+    </div>
+  </div>
+
+  <!-- 教師管理設定中心 -->
+  <div class="modal-backdrop" id="teacherModal" onclick="if(event.target===this) closeTeacherModal()">
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="teacherModalTitle">
+      <div class="modal-head">
+        <h3 id="teacherModalTitle">⚙️ 教師管理中心：單元進度設定 × Threads 即時開關 × Cloudflare 效率</h3>
+        <button type="button" class="btn btn-sm" onclick="closeTeacherModal()">關閉 ✕</button>
+      </div>
+
+      <div class="teacher-setting-block">
+        <h4>📖 1. 設定學生從哪一個單元開始閱讀</h4>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="teacherStartUnitSelect">指定起始／主講單元（學生登入後將自動跳轉至此單元）</label>
+            <select id="teacherStartUnitSelect" class="form-select"></select>
+          </div>
+          <div class="form-field full">
+            <label for="teacherAccessModeSelect">學生可閱讀範圍控制</label>
+            <select id="teacherAccessModeSelect" class="form-select">
+              <option value="from_start">從指定單元起往後開放閱讀（鎖定指定單元之前的章節）</option>
+              <option value="single">僅鎖定「指定單一單元」（全班專注閱讀目前單元）</option>
+              <option value="all">開放全書 35 單元自由閱覽（登入後仍先跳轉至指定單元）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="teacher-setting-block">
+        <h4>💬 2. 隨時開啟／關閉全班 Threads 討論</h4>
+        <div class="switch-row" style="margin-bottom:10px;">
+          <div>
+            <div style="font-size:0.86rem;font-weight:800;">Threads 討論總開關</div>
+            <div style="font-size:0.78rem;color:var(--ink-muted);">關閉後全班平板會自動鎖定發言與互動，您隨時可在頂部工具列一鍵切換。</div>
+          </div>
+          <label class="toggle-pill">
+            <input type="checkbox" id="teacherThreadsToggle" />
+            <span>開啟 Threads 討論</span>
+          </label>
+        </div>
+        <div class="form-field">
+          <label for="teacherLockModeSelect">關閉 Threads 時的學生畫面呈現方式</label>
+          <select id="teacherLockModeSelect" class="form-select">
+            <option value="readonly">唯讀模式（可瀏覽既有討論串，鎖定發言與按讚炎上）</option>
+            <option value="hide">完全隱藏模式（學生畫面僅顯示電子書，隱藏討論區）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="teacher-setting-block">
+        <h4>⚡ 3. Cloudflare 高效能資料庫連線（WebSocket Hibernation 零輪詢）</h4>
+        <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:8px;">
+          已啟用 Topic Sharding 單主題訂閱、Edge Ping/Pong 休眠與 15 分鐘閒置自動省流，全校多班同時上線也能極致順暢。
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="url" id="teacherCloudUrlInput" class="form-input" style="flex:1;min-width:220px;" />
+          <button type="button" class="btn btn-sm" onclick="testCloudWorkerBtn()">⚡ 測試連線延遲</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+        <button type="button" class="btn" onclick="closeTeacherModal()">取消</button>
+        <button type="button" class="btn btn-primary" onclick="saveTeacherSettings()">💾 儲存並同步至全班平板</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
+  <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
+  <script src="students-auth.js?v=20261219-v1"></script>
+  <script src="sync-config.js?v=20261219-v1"></script>
+  <script src="cloud-sync.js?v=20261219-v1"></script>
+  <script src="data-ch3.js?v=20261219-v1"></script>
+  <script src="data-ch4a.js?v=20261219-v1"></script>
+  <script src="data-ch4b.js?v=20261219-v1"></script>
+  <script src="app.js?v=20261219-v1"></script>
+</body>
+</html>
