@@ -3,50 +3,59 @@
    ========================================================================== */
 
 (function () {
-  // 四大角色設定（日韓潮流雜誌 / Webtoon 風格全身透明立繪）
+  // 五大獨立角色設定（日韓潮流雜誌 / Webtoon 風格全身透明立繪：爸爸／媽媽分開獨立）
   const ROLES = [
     {
       id: "boy",
       name: "男生",
       sub: "街頭工裝潮男",
       chipClass: "boy",
-      placeholder: "以「男生」的視角說說你的真實想法或經驗..."
+      placeholder: "以「男生」的視角說說你的真實想法..."
     },
     {
       id: "girl",
       name: "女生",
       sub: "韓系甜酷少女",
       chipClass: "girl",
-      placeholder: "以「女生」的視角說說你的感受或建議..."
+      placeholder: "以「女生」的視角說說你的真實想法..."
     },
     {
-      id: "parent",
-      name: "父母",
+      id: "dad",
+      name: "爸爸",
       sub: "都會開明潮爸",
-      chipClass: "parent",
-      placeholder: "如果站在「父母」的角度，你會怎麼擔心或回應？"
+      chipClass: "dad",
+      placeholder: "如果站在「爸爸」的角度，你會怎麼看這件事？"
+    },
+    {
+      id: "mom",
+      name: "媽媽",
+      sub: "質感時尚潮媽",
+      chipClass: "mom",
+      placeholder: "如果站在「媽媽」的角度，你會怎麼想或怎麼回應？"
     },
     {
       id: "passerby",
       name: "路人",
       sub: "珍奶滑手機路人",
       chipClass: "passerby",
-      placeholder: "以理性「路人」的角度發表你的觀察..."
+      placeholder: "以「路人」的角度留一句最真實的觀察..."
     }
   ];
 
   function getRoleMeta(id) {
-    return ROLES.find((r) => r.id === id) || ROLES[3];
+    const norm = id === "parent" ? "dad" : id;
+    return ROLES.find((r) => r.id === norm) || ROLES[4];
   }
 
-  // 全身日韓潮流插畫立繪（優先載入 22KB 透明 WebP，自動相容 PNG）
+  // 全身日韓潮流插畫立繪（優先載入 21–22KB 透明 WebP，自動相容 PNG）
   function renderCuteAvatar(roleId, sizeClass = "") {
-    const safeRole = ["boy", "girl", "parent", "passerby"].includes(roleId) ? roleId : "passerby";
+    const norm = roleId === "parent" ? "dad" : roleId;
+    const safeRole = ["boy", "girl", "dad", "mom", "passerby"].includes(norm) ? norm : "passerby";
     const meta = getRoleMeta(safeRole);
     return `<span class="cute-avatar role-stage-${safeRole} ${sizeClass}" aria-hidden="true">
       <picture>
-        <source srcset="assets/roles/${safeRole}.webp?v=20261219-v3" type="image/webp" />
-        <img class="role-standee-img" src="assets/roles/${safeRole}.png?v=20261219-v3" alt="${meta.name}" loading="lazy" decoding="async" />
+        <source srcset="assets/roles/${safeRole}.webp?v=20261219-v8" type="image/webp" />
+        <img class="role-standee-img" src="assets/roles/${safeRole}.png?v=20261219-v8" alt="${meta.name}" loading="lazy" decoding="async" />
       </picture>
     </span>`;
   }
@@ -408,11 +417,11 @@
         <div class="prompt-card-desc">${escapeHtml(activePrompt.desc)}</div>
       </div>
 
-      <!-- 4 角色全身時尚可愛選擇器 + 發文區 -->
+      <!-- 5 角色全身時尚選擇器 + 發文區 -->
       ${canPost ? `
         <div class="composer-box">
           <div class="role-picker-wrap">
-            <div class="role-picker-label">🎭 步驟 1：選擇你要扮演的全身時尚角色（四選一）</div>
+            <div class="role-picker-label">🎭 步驟 1：選擇你要扮演的角色（五選一：男生／女生／爸爸／媽媽／路人）</div>
             <div class="role-grid">
               ${ROLES.map((r) => `
                 <button type="button" class="role-btn ${r.id === selectedRoleId ? "active" : ""}" onclick="selectRole('${r.id}')">
