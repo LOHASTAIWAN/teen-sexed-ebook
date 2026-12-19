@@ -801,72 +801,97 @@ body.gate-locked {
   color: var(--ink-muted);
 }
 
-/* 動態可愛全身時尚 SVG 角色立繪 */
+/* 潮流雜誌感全身動態角色立繪舞台 */
 .cute-avatar {
-  width: 78px;
-  height: 108px;
+  width: 94px;
+  height: 158px;
   border-radius: 16px;
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   flex-shrink: 0;
   position: relative;
   overflow: visible;
+  padding: 6px 6px 8px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cute-avatar.role-stage-boy {
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.72) 0%, rgba(186, 230, 253, 0.45) 100%);
+}
+.cute-avatar.role-stage-girl {
+  background: linear-gradient(180deg, rgba(252, 231, 243, 0.65) 0%, rgba(220, 252, 231, 0.5) 100%);
+}
+.cute-avatar.role-stage-parent {
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.68) 0%, rgba(254, 215, 170, 0.42) 100%);
+}
+.cute-avatar.role-stage-passerby {
+  background: linear-gradient(180deg, rgba(237, 233, 254, 0.7) 0%, rgba(226, 232, 240, 0.52) 100%);
+}
+
+[data-theme="dark"] .cute-avatar.role-stage-boy {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
+}
+[data-theme="dark"] .cute-avatar.role-stage-girl {
+  background: linear-gradient(180deg, rgba(244, 114, 182, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
+}
+[data-theme="dark"] .cute-avatar.role-stage-parent {
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
+}
+[data-theme="dark"] .cute-avatar.role-stage-passerby {
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.14) 0%, rgba(30, 41, 59, 0.65) 100%);
+}
+
+/* 立繪底部柔和地影 */
+.cute-avatar::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56%;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.18);
+  filter: blur(3px);
+  pointer-events: none;
 }
 
 .cute-avatar.sm {
-  width: 62px;
-  height: 86px;
-  border-radius: 14px;
+  width: 64px;
+  height: 114px;
+  border-radius: 13px;
+  padding: 4px 4px 6px;
 }
 
-.cute-avatar svg {
+.role-standee-img {
+  position: relative;
+  z-index: 2;
   width: 100%;
   height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 4px 8px rgba(36, 30, 26, 0.14));
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.14));
+  transform-origin: bottom center;
+  animation: standeeBreathe 3.4s ease-in-out infinite;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-/* 全身角色活潑微動畫 */
-.av-bob {
-  animation: avBob 2.4s ease-in-out infinite;
-  transform-origin: center bottom;
-}
-.av-blink {
-  animation: avBlink 4s infinite;
-  transform-origin: center;
-}
-.av-float {
-  animation: avFloat 2.1s ease-in-out infinite;
-}
-.av-wiggle {
-  animation: avWiggle 2.2s ease-in-out infinite;
-  transform-origin: center;
-}
-.av-sway {
-  animation: avSway 2.8s ease-in-out infinite;
-  transform-origin: 44px 118px;
+.role-btn:hover .role-standee-img,
+.role-btn.active .role-standee-img {
+  transform: translateY(-4px) scale(1.06);
+  filter: drop-shadow(0 10px 16px rgba(15, 23, 42, 0.22));
 }
 
-@keyframes avBob {
+.role-btn:nth-child(2) .role-standee-img { animation-delay: 0.45s; }
+.role-btn:nth-child(3) .role-standee-img { animation-delay: 0.9s; }
+.role-btn:nth-child(4) .role-standee-img { animation-delay: 1.35s; }
+
+@keyframes standeeBreathe {
   0%, 100% { transform: translateY(0px) scaleY(1); }
-  50% { transform: translateY(-3.5px) scaleY(1.02); }
-}
-@keyframes avSway {
-  0%, 100% { transform: rotate(-2.2deg); }
-  50% { transform: rotate(2.2deg); }
-}
-@keyframes avBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  96% { transform: scaleY(0.12); }
-}
-@keyframes avFloat {
-  0%, 100% { transform: translateY(0) scale(1); opacity: 0.92; }
-  50% { transform: translateY(-5px) scale(1.15); opacity: 1; }
-}
-@keyframes avWiggle {
-  0%, 100% { transform: rotate(-8deg); }
-  50% { transform: rotate(10deg); }
+  50% { transform: translateY(-3px) scaleY(1.016); }
 }
 
 /* 發文輸入框 */

@@ -3,33 +3,33 @@
    ========================================================================== */
 
 (function () {
-  // 四大角色設定與全身時尚動態可愛 SVG 角色立繪
+  // 四大角色設定（日韓潮流雜誌 / Webtoon 風格全身透明立繪）
   const ROLES = [
     {
       id: "boy",
       name: "男生",
-      sub: "街頭潮男穿搭",
+      sub: "街頭工裝潮男",
       chipClass: "boy",
       placeholder: "以「男生」的視角說說你的真實想法或經驗..."
     },
     {
       id: "girl",
       name: "女生",
-      sub: "Y2K 甜酷少女",
+      sub: "韓系甜酷少女",
       chipClass: "girl",
       placeholder: "以「女生」的視角說說你的感受或建議..."
     },
     {
       id: "parent",
       name: "父母",
-      sub: "文青時尚爸媽",
+      sub: "都會開明潮爸",
       chipClass: "parent",
       placeholder: "如果站在「父母」的角度，你會怎麼擔心或回應？"
     },
     {
       id: "passerby",
       name: "路人",
-      sub: "珍奶吃瓜潮貓",
+      sub: "珍奶滑手機路人",
       chipClass: "passerby",
       placeholder: "以理性「路人」的角度發表你的觀察..."
     }
@@ -39,277 +39,15 @@
     return ROLES.find((r) => r.id === id) || ROLES[3];
   }
 
-  // 全身超可愛時尚 Q 版動態 SVG 角色生成器（viewBox 0 0 88 128）
+  // 全身日韓潮流插畫立繪（優先載入 22KB 透明 WebP，自動相容 PNG）
   function renderCuteAvatar(roleId, sizeClass = "") {
-    const uid = `${roleId}_${Math.random().toString(36).slice(2, 6)}`;
-    if (roleId === "boy") {
-      // 男生：反戴潮流棒球帽 + 掛頸耳機 + 撞色 Oversize 帽T + 寬褲 + 紅白高筒球鞋 + 比YA
-      return `<span class="cute-avatar ${sizeClass}" aria-hidden="true">
-        <svg viewBox="0 0 88 128">
-          <defs>
-            <linearGradient id="bg_${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#bae6fd"/>
-            </linearGradient>
-            <linearGradient id="hood_${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/>
-            </linearGradient>
-          </defs>
-          <rect x="4" y="4" width="80" height="120" rx="18" fill="url(#bg_${uid})"/>
-          <ellipse cx="44" cy="116" rx="22" ry="5" fill="#0284c7" opacity="0.18"/>
-          <g class="av-sway">
-            <!-- 寬版工裝褲 & 紅白高筒潮鞋 -->
-            <rect x="30" y="88" width="12" height="20" rx="5" fill="#1e293b"/>
-            <rect x="46" y="88" width="12" height="20" rx="5" fill="#1e293b"/>
-            <rect x="27" y="106" width="16" height="8" rx="4" fill="#ef4444"/>
-            <rect x="27" y="111" width="16" height="3.5" rx="1.7" fill="#ffffff"/>
-            <rect x="45" y="106" width="16" height="8" rx="4" fill="#ef4444"/>
-            <rect x="45" y="111" width="16" height="3.5" rx="1.7" fill="#ffffff"/>
-
-            <!-- Oversize 撞色潮牌帽T -->
-            <path d="M24 62 Q44 55 64 62 L68 91 Q44 96 20 91 Z" fill="url(#hood_${uid})"/>
-            <rect x="32" y="77" width="24" height="11" rx="5" fill="#1d4ed8" opacity="0.45"/>
-            <path d="M44 66 L41 72 L45 72 L42 78 L48 70 L44 70 Z" fill="#fde047"/>
-
-            <!-- 左手插口袋 / 右手比YA微擺 -->
-            <path d="M24 66 Q16 74 22 84" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linecap="round"/>
-            <g class="av-wiggle" style="transform-origin:64px 68px;">
-              <path d="M64 66 Q73 60 72 50" fill="none" stroke="#2563eb" stroke-width="8" stroke-linecap="round"/>
-              <circle cx="72" cy="48" r="5" fill="#fde6d0"/>
-              <path d="M70 44 L68 38 M73 44 L76 38" stroke="#fde6d0" stroke-width="2.4" stroke-linecap="round"/>
-            </g>
-
-            <!-- 掛頸潮牌耳機 -->
-            <path d="M33 59 Q44 66 55 59" fill="none" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
-            <rect x="29" y="57" width="6" height="9" rx="3" fill="#facc15"/>
-            <rect x="53" y="57" width="6" height="9" rx="3" fill="#facc15"/>
-
-            <!-- Q版大頭 & 反戴潮流棒球帽 -->
-            <g class="av-bob">
-              <circle cx="44" cy="39" r="20" fill="#fde6d0"/>
-              <!-- 蓬鬆碎髮 -->
-              <path d="M24 36 Q26 19 44 19 Q62 19 64 36 Q56 26 44 27 Q32 26 24 36 Z" fill="#1e293b"/>
-              <!-- 反戴撞色棒球帽 -->
-              <path d="M25 26 Q44 12 63 26 Z" fill="#0284c7"/>
-              <rect x="56" y="22" width="16" height="5" rx="2.5" fill="#facc15"/>
-              <circle cx="44" cy="17" r="2.2" fill="#facc15"/>
-              <!-- 靈動雙眼眨眼 -->
-              <g class="av-blink">
-                <circle cx="36.5" cy="40" r="2.9" fill="#0f172a"/>
-                <circle cx="51.5" cy="40" r="2.9" fill="#0f172a"/>
-                <circle cx="37.5" cy="39" r="1.1" fill="#ffffff"/>
-                <circle cx="52.5" cy="39" r="1.1" fill="#ffffff"/>
-              </g>
-              <ellipse cx="31.5" cy="44.5" rx="3.5" ry="1.9" fill="#fda4af" opacity="0.72"/>
-              <ellipse cx="56.5" cy="44.5" rx="3.5" ry="1.9" fill="#fda4af" opacity="0.72"/>
-              <path d="M39 47 Q44 52 49 47" fill="none" stroke="#9a3412" stroke-width="2.3" stroke-linecap="round"/>
-            </g>
-          </g>
-          <text class="av-float" x="10" y="22" font-size="12">⚡</text>
-          <text class="av-float" x="68" y="24" font-size="11" style="animation-delay:0.6s;">✨</text>
-        </svg>
-      </span>`;
-    }
-
-    if (roleId === "girl") {
-      // 女生：Y2K 雙丸子頭蝴蝶結 + 粉紫短版針織罩衫 + 格紋百褶裙 + 泡泡襪厚底瑪莉珍鞋 + 愛心小廢包
-      return `<span class="cute-avatar ${sizeClass}" aria-hidden="true">
-        <svg viewBox="0 0 88 128">
-          <defs>
-            <linearGradient id="bg_${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fdf2f8"/><stop offset="100%" stop-color="#f5d0fe"/>
-            </linearGradient>
-            <linearGradient id="top_${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#f472b6"/><stop offset="100%" stop-color="#a855f7"/>
-            </linearGradient>
-          </defs>
-          <rect x="4" y="4" width="80" height="120" rx="18" fill="url(#bg_${uid})"/>
-          <ellipse cx="44" cy="116" rx="22" ry="5" fill="#db2777" opacity="0.18"/>
-          <g class="av-sway">
-            <!-- 美腿 + 泡泡襪 + 厚底瑪莉珍鞋 -->
-            <rect x="34" y="92" width="7" height="14" rx="3" fill="#ffe4d6"/>
-            <rect x="47" y="92" width="7" height="14" rx="3" fill="#ffe4d6"/>
-            <rect x="32.5" y="100" width="10" height="9" rx="4" fill="#ffffff"/>
-            <rect x="45.5" y="100" width="10" height="9" rx="4" fill="#ffffff"/>
-            <rect x="30" y="107" width="14" height="7.5" rx="3.7" fill="#1e1b4b"/>
-            <rect x="44" y="107" width="14" height="7.5" rx="3.7" fill="#1e1b4b"/>
-
-            <!-- 紫色 Y2K 百褶短裙 -->
-            <path d="M29 80 L59 80 L65 95 Q44 98 23 95 Z" fill="#7c3aed"/>
-            <path d="M35 80 L32 95 M44 80 L44 96 M53 80 L56 95" stroke="#c4b5fd" stroke-width="1.5" opacity="0.7"/>
-
-            <!-- 粉紫短版針織罩衫 + 白色小背心 -->
-            <path d="M27 61 Q44 56 61 61 L60 81 L28 81 Z" fill="url(#top_${uid})"/>
-            <rect x="38" y="61" width="12" height="20" rx="3" fill="#ffffff"/>
-            <!-- 俏皮雙手 -->
-            <path d="M27 65 Q17 72 20 80" fill="none" stroke="#f472b6" stroke-width="7.5" stroke-linecap="round"/>
-            <circle cx="20" cy="81" r="4.2" fill="#ffe4d6"/>
-            <g class="av-wiggle" style="transform-origin:61px 65px;">
-              <path d="M61 65 Q71 58 72 49" fill="none" stroke="#a855f7" stroke-width="7.5" stroke-linecap="round"/>
-              <circle cx="72" cy="48" r="4.4" fill="#ffe4d6"/>
-            </g>
-
-            <!-- 斜背迷你愛心小廢包 -->
-            <line x1="33" y1="60" x2="57" y2="83" stroke="#fde047" stroke-width="2" stroke-dasharray="3 2"/>
-            <path d="M58 83 C58 80 54 80 54 83 C54 86 58 89 58 89 C58 89 62 86 62 83 C62 80 58 80 58 83 Z" fill="#fb7185" stroke="#fff" stroke-width="1"/>
-
-            <!-- Q版大頭 & 雙丸子頭 + 閃亮蝴蝶結髮夾 -->
-            <g class="av-bob">
-              <circle cx="23" cy="24" r="9.5" fill="#4c1d95"/>
-              <circle cx="65" cy="24" r="9.5" fill="#4c1d95"/>
-              <!-- 蝴蝶結裝飾 -->
-              <path d="M18 19 L25 22 L19 26 Z M69 19 L63 22 L69 26 Z" fill="#fde047"/>
-              <circle cx="44" cy="39" r="19.5" fill="#ffe4d6"/>
-              <path d="M24 36 Q26 18 44 18 Q62 18 64 36 Q55 27 44 28 Q33 27 24 36 Z" fill="#4c1d95"/>
-              <text x="51" y="28" font-size="9">⭐</text>
-              <g class="av-blink">
-                <circle cx="37" cy="40" r="2.9" fill="#3b0764"/>
-                <circle cx="51" cy="40" r="2.9" fill="#3b0764"/>
-                <circle cx="38" cy="38.8" r="1.1" fill="#ffffff"/>
-                <circle cx="52" cy="38.8" r="1.1" fill="#ffffff"/>
-              </g>
-              <ellipse cx="31.5" cy="44.5" rx="3.8" ry="2" fill="#fb7185" opacity="0.72"/>
-              <ellipse cx="56.5" cy="44.5" rx="3.8" ry="2" fill="#fb7185" opacity="0.72"/>
-              <path d="M39.5 47 Q44 51.5 48.5 47" fill="none" stroke="#be123c" stroke-width="2.2" stroke-linecap="round"/>
-            </g>
-          </g>
-          <text class="av-float" x="8" y="21" font-size="12">💖</text>
-          <text class="av-float" x="67" y="21" font-size="11" style="animation-delay:0.5s;">✨</text>
-        </svg>
-      </span>`;
-    }
-
-    if (roleId === "parent") {
-      // 父母：奶油杏色時尚風衣 + 英倫格紋圍巾 + 潮金絲眼鏡 + 手拿外帶熱拿鐵 + 寬褲小白鞋
-      return `<span class="cute-avatar ${sizeClass}" aria-hidden="true">
-        <svg viewBox="0 0 88 128">
-          <defs>
-            <linearGradient id="bg_${uid}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fef3c7"/><stop offset="100%" stop-color="#fed7aa"/>
-            </linearGradient>
-          </defs>
-          <rect x="4" y="4" width="80" height="120" rx="18" fill="url(#bg_${uid})"/>
-          <ellipse cx="44" cy="116" rx="22" ry="5" fill="#d97706" opacity="0.2"/>
-          <g class="av-sway">
-            <!-- 深藍休閒寬褲 + 時尚小白鞋 -->
-            <rect x="30" y="88" width="12" height="20" rx="4" fill="#1e3a8a"/>
-            <rect x="46" y="88" width="12" height="20" rx="4" fill="#1e3a8a"/>
-            <rect x="28" y="106" width="15" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-            <rect x="45" y="106" width="15" height="8" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-
-            <!-- 奶油杏色時尚短版風衣 -->
-            <path d="M24 61 Q44 56 64 61 L66 93 Q44 96 22 93 Z" fill="#f59e0b"/>
-            <path d="M25 61 Q44 56 63 61 L65 92 L23 92 Z" fill="#eab308" opacity="0.35"/>
-            <line x1="44" y1="62" x2="44" y2="93" stroke="#b45309" stroke-width="1.5"/>
-            <circle cx="40" cy="74" r="1.8" fill="#78350f"/>
-            <circle cx="40" cy="83" r="1.8" fill="#78350f"/>
-
-            <!-- 紅橘英倫格紋圍巾 -->
-            <rect x="29" y="56" width="30" height="9" rx="4.5" fill="#dc2626"/>
-            <rect x="47" y="61" width="9" height="16" rx="3" fill="#ef4444"/>
-            <line x1="33" y1="56" x2="33" y2="65" stroke="#fde047" stroke-width="1.5"/>
-            <line x1="43" y1="56" x2="43" y2="65" stroke="#fde047" stroke-width="1.5"/>
-
-            <!-- 左手自然擺動 / 右手拿時尚外帶拿鐵 -->
-            <path d="M24 66 Q17 75 21 84" fill="none" stroke="#f59e0b" stroke-width="7.5" stroke-linecap="round"/>
-            <g class="av-wiggle" style="transform-origin:63px 67px;">
-              <path d="M63 66 Q70 72 69 78" fill="none" stroke="#f59e0b" stroke-width="7.5" stroke-linecap="round"/>
-              <!-- 外帶咖啡杯 -->
-              <path d="M64 70 L74 70 L72.5 83 L65.5 83 Z" fill="#ffffff" stroke="#78350f" stroke-width="1.2"/>
-              <rect x="63" y="67.5" width="12" height="3" rx="1.5" fill="#78350f"/>
-              <rect x="65" y="74" width="8" height="4.5" fill="#d97706"/>
-            </g>
-
-            <!-- Q版大頭 & 文青微捲髮 + 質感圓框眼鏡 -->
-            <g class="av-bob">
-              <circle cx="44" cy="39" r="19.5" fill="#fde6d0"/>
-              <path d="M24 36 Q25 17 44 17 Q63 17 64 36 Q55 25 44 26 Q33 25 24 36 Z" fill="#78350f"/>
-              <!-- 潮金絲圓框眼鏡 -->
-              <circle cx="36.5" cy="40" r="5.6" fill="rgba(255,255,255,0.28)" stroke="#b45309" stroke-width="2"/>
-              <circle cx="51.5" cy="40" r="5.6" fill="rgba(255,255,255,0.28)" stroke="#b45309" stroke-width="2"/>
-              <line x1="42.1" y1="40" x2="45.9" y2="40" stroke="#b45309" stroke-width="2"/>
-              <g class="av-blink">
-                <circle cx="36.5" cy="40" r="2.2" fill="#451a03"/>
-                <circle cx="51.5" cy="40" r="2.2" fill="#451a03"/>
-              </g>
-              <ellipse cx="30.5" cy="45.5" rx="3.2" ry="1.7" fill="#fca5a5" opacity="0.68"/>
-              <ellipse cx="57.5" cy="45.5" rx="3.2" ry="1.7" fill="#fca5a5" opacity="0.68"/>
-              <path d="M38.5 48 Q44 53 49.5 48" fill="none" stroke="#9a3412" stroke-width="2.2" stroke-linecap="round"/>
-            </g>
-          </g>
-          <text class="av-float" x="64" y="22" font-size="12">☀️</text>
-          <text class="av-float" x="9" y="24" font-size="11" style="animation-delay:0.4s;">☕</text>
-        </svg>
-      </span>`;
-    }
-
-    // passerby（路人：彩虹漁夫帽露貓耳 + 潮流墨鏡 + 紫色工裝背心 + 手拿珍奶吃瓜酷貓）
-    return `<span class="cute-avatar ${sizeClass}" aria-hidden="true">
-      <svg viewBox="0 0 88 128">
-        <defs>
-          <linearGradient id="bg_${uid}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#ede9fe"/><stop offset="100%" stop-color="#cffafe"/>
-          </linearGradient>
-          <linearGradient id="hat_${uid}" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#ec4899"/><stop offset="50%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#06b6d4"/>
-          </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="80" height="120" rx="18" fill="url(#bg_${uid})"/>
-        <ellipse cx="44" cy="116" rx="22" ry="5" fill="#7c3aed" opacity="0.18"/>
-        <g class="av-sway">
-          <!-- 牛仔寬褲 + 撞色厚底老爹鞋 -->
-          <rect x="30" y="88" width="12" height="19" rx="5" fill="#3b82f6"/>
-          <rect x="46" y="88" width="12" height="19" rx="5" fill="#3b82f6"/>
-          <rect x="27" y="105" width="16" height="9" rx="4.5" fill="#a855f7"/>
-          <rect x="27" y="110.5" width="16" height="3.5" rx="1.7" fill="#fde047"/>
-          <rect x="45" y="105" width="16" height="9" rx="4.5" fill="#06b6d4"/>
-          <rect x="45" y="110.5" width="16" height="3.5" rx="1.7" fill="#fde047"/>
-
-          <!-- 螢光薄荷綠衛衣 + 紫色機能工裝背心 -->
-          <path d="M24 62 Q44 56 64 62 L66 90 Q44 94 22 90 Z" fill="#2dd4bf"/>
-          <path d="M29 61 L59 61 L60 89 L28 89 Z" fill="#6d28d9"/>
-          <rect x="31" y="75" width="9" height="9" rx="2" fill="#8b5cf6"/>
-          <rect x="48" y="75" width="9" height="9" rx="2" fill="#8b5cf6"/>
-
-          <!-- 左手滑手機 / 右手舉起珍奶 -->
-          <path d="M24 66 Q16 74 20 82" fill="none" stroke="#2dd4bf" stroke-width="7.5" stroke-linecap="round"/>
-          <rect x="13" y="75" width="8" height="12" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
-          <g class="av-wiggle" style="transform-origin:64px 66px;">
-            <path d="M64 66 Q73 70 72 78" fill="none" stroke="#2dd4bf" stroke-width="7.5" stroke-linecap="round"/>
-            <!-- 珍珠奶茶杯 -->
-            <path d="M66 67 L77 67 L75 82 L68 82 Z" fill="#fde68a" stroke="#92400e" stroke-width="1.2"/>
-            <line x1="71.5" y1="60" x2="71.5" y2="74" stroke="#ec4899" stroke-width="2.2" stroke-linecap="round"/>
-            <circle cx="70" cy="79" r="1.4" fill="#1e1b4b"/>
-            <circle cx="73" cy="79" r="1.4" fill="#1e1b4b"/>
-            <circle cx="71.5" cy="76.5" r="1.4" fill="#1e1b4b"/>
-          </g>
-
-          <!-- 萌貓大頭 + 彩虹潮漁夫帽 + 反光墨鏡 -->
-          <g class="av-bob">
-            <ellipse cx="44" cy="41" rx="19" ry="17" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-            <!-- 彩虹潮流漁夫帽 -->
-            <path d="M25 29 Q44 13 63 29 Z" fill="url(#hat_${uid})"/>
-            <ellipse cx="44" cy="29" rx="25" ry="5" fill="url(#hat_${uid})"/>
-            <!-- 從帽子裡探出的可愛白貓耳 -->
-            <path d="M28 22 L30 11 L38 19 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-            <path d="M60 22 L58 11 L50 19 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-            <path d="M30 20 L31.2 14.5 L35.5 18.5 Z" fill="#f9a8d4"/>
-            <path d="M58 20 L56.8 14.5 L52.5 18.5 Z" fill="#f9a8d4"/>
-            <!-- 潮流反光墨鏡 -->
-            <g class="av-blink">
-              <rect x="29" y="34" width="13" height="8.5" rx="4" fill="#1e1b4b"/>
-              <rect x="46" y="34" width="13" height="8.5" rx="4" fill="#1e1b4b"/>
-              <line x1="42" y1="38" x2="46" y2="38" stroke="#1e1b4b" stroke-width="2.2"/>
-              <line x1="32" y1="36" x2="36" y2="40" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
-              <line x1="49" y1="36" x2="53" y2="40" stroke="#f472b6" stroke-width="1.8" stroke-linecap="round"/>
-            </g>
-            <ellipse cx="30" cy="45" rx="3.2" ry="1.8" fill="#f9a8d4" opacity="0.85"/>
-            <ellipse cx="58" cy="45" rx="3.2" ry="1.8" fill="#f9a8d4" opacity="0.85"/>
-            <path d="M40 46 Q42 49 44 46 Q46 49 48 46" fill="none" stroke="#4c1d95" stroke-width="2" stroke-linecap="round"/>
-          </g>
-        </g>
-        <text class="av-float" x="8" y="21" font-size="11">🌈</text>
-        <text class="av-float" x="68" y="21" font-size="11" style="animation-delay:0.5s;">🧋</text>
-      </svg>
+    const safeRole = ["boy", "girl", "parent", "passerby"].includes(roleId) ? roleId : "passerby";
+    const meta = getRoleMeta(safeRole);
+    return `<span class="cute-avatar role-stage-${safeRole} ${sizeClass}" aria-hidden="true">
+      <picture>
+        <source srcset="assets/roles/${safeRole}.webp?v=20261219-v3" type="image/webp" />
+        <img class="role-standee-img" src="assets/roles/${safeRole}.png?v=20261219-v3" alt="${meta.name}" loading="lazy" decoding="async" />
+      </picture>
     </span>`;
   }
 
