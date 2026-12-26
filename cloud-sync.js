@@ -1,14 +1,11 @@
 /* ==========================================================================
-   青春期性教育互動電子書 — 高效能 Cloudflare 雲端同步引擎 (cloud-sync.js)
+   青春期性教育互動電子書 — 高效能 Cloudflare 雲端同步引擎 (cloud-sync.js v11)
    - 後端：Cloudflare Workers + SQLite Durable Objects + WebSocket Hibernation
-   - 效能優化：
-     1. WebSocket-First 零 HTTP 輪詢（正常連線時 0 次 HTTP 輪詢，省流 95%+）
-     2. Topic Sharding：只訂閱目前閱讀中的「班級 × 單元 × 主題」，切換即退訂舊頻道
-     3. Edge Ping/Pong 心跳（每 45 秒送 "ping" 字串，不喚醒休眠中的 DO）
-     4. 閒置 15 分鐘自動休眠，觸控或點擊螢幕瞬間無縫喚醒
-     5. 四大角色（boy/girl/parent/passerby）雙欄相容（同時存於 roleId 與 group="role:xxx"），
-        無論對接既有 Worker 或全新專屬 Worker 皆 100% 完整保留角色！
-     6. 樂觀 UI（Optimistic UI）＋本地 LocalStorage 雙重備援＋離線補傳佇列
+   - 關鍵安全與教學規則：
+     1. 各單元 Threads 討論「預設全部關閉」（unitThreadsEnabled: {}），由教師逐單元自由開關
+     2. 嚴格班級隔離：學生只能訂閱、檢視與留言自己所屬班級（301–312），無法跨班存取
+     3. 教師限定多班級即時紀錄彙整 API：可一次拉取所有班級即時紀錄並轉換 Google Sheets / Docs
+     4. 高效能省流：WebSocket 零輪詢、Topic Sharding、Edge Ping/Pong 休眠、15 分鐘閒置休眠
    ========================================================================== */
 
 (function () {
@@ -16,18 +13,25 @@
   const API_URL_KEY = "sexed_ebook_cloud_api_url_v1";
   const TEACHER_CLASS_KEY = "sexed_ebook_teacher_class_v1";
   const OFFLINE_QUEUE_KEY = "sexed_ebook_offline_queue_v1";
-  const COURSE_CONFIG_KEY = "sexed_ebook_course_config_v1";
+  const COURSE_CONFIG_KEY = "sexed_ebook_course_config_v2";
 
   const DEFAULT_API_URL = (CFG.workerUrl || "https://youth-court-sync.fruit-a1-english.workers.dev").replace(/\/+$/, "");
-  const DEFAULT_ROOM_ID = CFG.roomId || "cyhs-sexed-2026";
+  const URL_ROOM_OVERRIDE = (() => {
+    try {
+      const r = new URLSearchParams(window.location.search).get("room");
+      return r && /^[a-zA-Z0-9_-]{3,60}$/.test(r) ? r : "";
+    } catch (_) { return ""; }
+  })();
+  const DEFAULT_ROOM_ID = URL_ROOM_OVERRIDE || CFG.roomId || "cyhs-sexed-2026";
   const FALLBACK_POLL_MS = Number(CFG.fallbackPollMs) || 25000;
   const IDLE_PAUSE_MS = Number(CFG.idlePauseMs) || 900000;
 
+  // 各單元 Threads 預設全部關閉：僅 unitThreadsEnabled[unitId] === true 才開放
   const DEFAULT_COURSE_CONFIG = {
-    startUnitId: "c3-u01",       // 老師設定的起始／指定單元
-    accessMode: "lesson1",       // "lesson1"（第一節課第三章14單元）| "lesson2"（第二節課第四章21單元）| "from_start" | "single" | "all"
-    threadsEnabled: true,        // 隨時開啟／關閉 Threads 討論
-    threadsLockMode: "readonly", // "readonly"（關閉發言但可看舊文）| "hide"（完全隱藏討論區）
+    startUnitId: "c3-u01",
+    accessMode: "lesson1",       // "lesson1" | "lesson2" | "from_start" | "single" | "all"
+    unitThreadsEnabled: {},      // 逐單元開關字典，預設空物件 = 全部 35 單元皆關閉
+    threadsLockMode: "readonly", // "readonly"（鎖定發言可看舊文）| "hide"（完全隱藏討論區）
     updatedAt: 0
   };
 
@@ -50,7 +54,6 @@
     config: new Set()
   };
 
-  // 本地記憶體快取（TopicId -> { posts: {}, reactions: {}, rev: {} }）
   const topicCache = new Map();
   let cachedCourseConfig = loadLocalCourseConfig();
 
@@ -63,6 +66,7 @@
   }
 
   function setCloudApiUrl(url) {
+    if (typeof window.isTeacherUser === "function" && !window.isTeacherUser()) return;
     const clean = String(url || "").trim().replace(/\/+$/, "");
     try {
       if (clean) localStorage.setItem(API_URL_KEY, clean);
@@ -75,9 +79,12 @@
     return DEFAULT_ROOM_ID;
   }
 
+  // 嚴格班級隔離：學生永遠鎖定為自己班級；只有教師可切換檢視班級
   function getActiveClassCode() {
     const user = typeof window.getEffectiveUser === "function" ? window.getEffectiveUser() : null;
-    if (user && !user.isTeacher && user.classCode) return String(user.classCode);
+    if (user && !user.isTeacher) {
+      return String(user.classCode || "");
+    }
     try {
       const saved = localStorage.getItem(TEACHER_CLASS_KEY);
       if (saved && /^3(0[1-9]|1[0-2])$/.test(saved)) return saved;
@@ -86,18 +93,22 @@
   }
 
   function setTeacherViewClass(code) {
+    if (typeof window.isTeacherUser !== "function" || !window.isTeacherUser()) return false;
+    if (!/^3(0[1-9]|1[0-2])$/.test(String(code || ""))) return false;
     try { localStorage.setItem(TEACHER_CLASS_KEY, String(code)); } catch (_) {}
+    return true;
   }
 
-  function makeTopicId(classCode, unitId, promptKey) {
+  function makeTopicId(classCode, unitId, promptKey = "t1") {
     return `${classCode}__${unitId}__${promptKey}`;
   }
 
   function localTopicStorageKey(topicId) {
-    return `sexed_threads_cache_v1_${topicId}`;
+    return `sexed_threads_cache_v2_${getRoomId()}_${topicId}`;
   }
 
   function readLocalTopic(topicId) {
+    if (!topicId) return { posts: {}, reactions: {}, rev: { v: 0, resetAt: 0 } };
     if (topicCache.has(topicId)) return topicCache.get(topicId);
     try {
       const raw = localStorage.getItem(localTopicStorageKey(topicId));
@@ -120,13 +131,13 @@
   }
 
   function saveLocalTopic(topicId, data) {
+    if (!topicId) return;
     topicCache.set(topicId, data);
     try {
       localStorage.setItem(localTopicStorageKey(topicId), JSON.stringify(data));
     } catch (_) {}
   }
 
-  // 解析角色：支援五大角色（boy/girl/dad/mom/passerby），並向下相容舊資料 parent -> dad
   function resolvePostRoleId(post) {
     const valid = new Set(["boy", "girl", "dad", "mom", "passerby"]);
     let r = "";
@@ -147,25 +158,42 @@
     };
   }
 
+  function normalizeCourseConfig(rawCfg) {
+    const src = rawCfg && typeof rawCfg === "object" ? rawCfg : {};
+    const unitMap = src.unitThreadsEnabled && typeof src.unitThreadsEnabled === "object" && !Array.isArray(src.unitThreadsEnabled)
+      ? { ...src.unitThreadsEnabled }
+      : {};
+    return {
+      ...DEFAULT_COURSE_CONFIG,
+      startUnitId: src.startUnitId || DEFAULT_COURSE_CONFIG.startUnitId,
+      accessMode: src.accessMode || DEFAULT_COURSE_CONFIG.accessMode,
+      unitThreadsEnabled: unitMap,
+      threadsLockMode: src.threadsLockMode === "hide" ? "hide" : "readonly",
+      updatedAt: Number(src.updatedAt) || 0
+    };
+  }
+
   function loadLocalCourseConfig() {
     try {
-      const raw = localStorage.getItem(COURSE_CONFIG_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          return { ...DEFAULT_COURSE_CONFIG, ...parsed };
-        }
-      }
+      const raw = localStorage.getItem(`${COURSE_CONFIG_KEY}_${getRoomId()}`);
+      if (raw) return normalizeCourseConfig(JSON.parse(raw));
     } catch (_) {}
-    return { ...DEFAULT_COURSE_CONFIG };
+    return normalizeCourseConfig(null);
   }
 
   function saveLocalCourseConfig(cfg) {
-    cachedCourseConfig = { ...DEFAULT_COURSE_CONFIG, ...(cfg || {}) };
+    cachedCourseConfig = normalizeCourseConfig(cfg);
     try {
-      localStorage.setItem(COURSE_CONFIG_KEY, JSON.stringify(cachedCourseConfig));
+      localStorage.setItem(`${COURSE_CONFIG_KEY}_${getRoomId()}`, JSON.stringify(cachedCourseConfig));
     } catch (_) {}
     emit("config", cachedCourseConfig);
+  }
+
+  // 判斷指定單元的 Threads 討論是否開放（未明確開啟者，預設一律為 false 關閉！）
+  function isUnitThreadsEnabled(unitId) {
+    if (!unitId) return false;
+    const map = cachedCourseConfig && cachedCourseConfig.unitThreadsEnabled;
+    return Boolean(map && map[unitId] === true);
   }
 
   function emit(event, payload) {
@@ -184,7 +212,7 @@
 
   function emitStatus(mode, detail) {
     emit("status", {
-      mode, // "ws" | "connecting" | "polling" | "idle" | "offline"
+      mode,
       detail,
       wsConnected,
       apiUrl: getCloudApiUrl(),
@@ -209,7 +237,7 @@
     try {
       const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
       q.push({ path, method, body, ts: Date.now() });
-      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q.slice(-60)));
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q.slice(-80)));
     } catch (_) {}
   }
 
@@ -406,9 +434,18 @@
     connectWebSocket();
   }
 
-  // 切換目前閱讀單元的討論主題（Topic Sharding：先退訂舊頻道再訂閱新頻道）
+  // 嚴格班級檢核：學生不可訂閱非自己班級的 topicId
+  function assertTopicAccess(topicId) {
+    const user = typeof window.getEffectiveUser === "function" ? window.getEffectiveUser() : null;
+    if (!user) return false;
+    if (user.isTeacher) return true;
+    return String(topicId || "").startsWith(`${user.classCode}__`);
+  }
+
   async function subscribeTopic(topicId) {
-    if (!topicId) return readLocalTopic("");
+    if (!topicId || !assertTopicAccess(topicId)) {
+      return { posts: {}, reactions: {}, rev: { v: 0, resetAt: 0 } };
+    }
     if (currentTopicId && currentTopicId !== topicId) {
       sendWsJson({ type: "unsubscribe", channel: "threads", id: currentTopicId });
     }
@@ -424,7 +461,7 @@
     return local;
   }
 
-  async function fetchThreadsHttp(topicId) {
+  async function fetchThreadsHttp(topicId, silent = false) {
     try {
       const data = await apiFetch(`/threads/${encodeURIComponent(topicId)}`, "GET");
       if (data && typeof data === "object") {
@@ -438,16 +475,18 @@
           rev: data.rev || { v: Date.now(), resetAt: 0 }
         };
         saveLocalTopic(topicId, merged);
-        emit("threads", { topicId, data: merged, kind: "full" });
+        if (!silent) emit("threads", { topicId, data: merged, kind: "full" });
         return merged;
       }
     } catch (_) {}
     return readLocalTopic(topicId);
   }
 
-  // 發表 Threads 串文（樂觀 UI + 立即寫入 Cloudflare SQLite DO）
   async function publishPost(topicId, postPayload) {
     wakeFromActivity();
+    if (!assertTopicAccess(topicId)) {
+      return { ok: false, error: "僅限於自己所屬班級留言" };
+    }
     const now = Date.now();
     const roleId = ["boy", "girl", "dad", "mom", "passerby"].includes(postPayload.roleId)
       ? postPayload.roleId
@@ -467,13 +506,11 @@
       createdAt: now
     };
 
-    // 1. 樂觀更新本地快取並立刻渲染
     const cur = readLocalTopic(topicId);
     cur.posts[post.id] = post;
     saveLocalTopic(topicId, cur);
     emit("threads", { topicId, data: cur, kind: "post", post });
 
-    // 2. 非同步寫入 Cloudflare SQLite 資料庫
     const path = `/threads/${encodeURIComponent(topicId)}/post`;
     try {
       const res = await apiFetch(path, "POST", post);
@@ -484,16 +521,18 @@
     }
   }
 
-  // 認同（likes -> 彩虹泡泡）或炎上（anger -> 彩虹火焰）
   async function sendReaction(topicId, postId, type, user) {
     wakeFromActivity();
+    if (!assertTopicAccess(topicId)) {
+      return { ok: false, error: "僅限於自己所屬班級互動" };
+    }
     const userKey = user.isTeacher
-      ? `TEACHER_${type}`
+      ? `TEACHER_${type}_${Date.now()}`
       : `${user.classCode}_${user.seat}_${user.studentId}`;
 
     const cur = readLocalTopic(topicId);
     if (!cur.reactions[postId]) cur.reactions[postId] = {};
-    if (cur.reactions[postId][userKey]) {
+    if (!user.isTeacher && cur.reactions[postId][userKey]) {
       return { ok: false, duplicate: true, existing: cur.reactions[postId][userKey] };
     }
 
@@ -505,7 +544,6 @@
       at: Date.now()
     };
 
-    // 樂觀更新
     cur.reactions[postId][userKey] = rx;
     saveLocalTopic(topicId, cur);
     emit("threads", { topicId, data: cur, kind: "react", postId, reaction: rx });
@@ -523,6 +561,9 @@
   }
 
   async function resetTopic(topicId) {
+    if (typeof window.isTeacherUser === "function" && !window.isTeacherUser()) {
+      return { ok: false, error: "僅限教師操作" };
+    }
     const empty = { posts: {}, reactions: {}, rev: { v: Date.now(), resetAt: Date.now() } };
     saveLocalTopic(topicId, empty);
     emit("threads", { topicId, data: empty, kind: "reset" });
@@ -534,7 +575,67 @@
     }
   }
 
-  // 課程設定（老師起始單元、Threads 開關）
+  // 教師專屬：即時並行彙整多班級 × 多單元之留言與互動紀錄（供轉換 Google Sheets / Docs）
+  async function fetchMultiClassRecords({ classCodes = [], unitIds = [], promptKey = "t1", onProgress = null } = {}) {
+    if (typeof window.isTeacherUser !== "function" || !window.isTeacherUser()) {
+      throw new Error("權限不足：此功能僅限指導老師使用");
+    }
+    const tasks = [];
+    classCodes.forEach((cls) => {
+      unitIds.forEach((uid) => {
+        tasks.push({ classCode: String(cls), unitId: String(uid), topicId: makeTopicId(cls, uid, promptKey) });
+      });
+    });
+
+    const records = [];
+    const byClassCount = {};
+    classCodes.forEach((c) => { byClassCount[String(c)] = 0; });
+
+    let done = 0;
+    const BATCH = 10;
+    for (let i = 0; i < tasks.length; i += BATCH) {
+      const slice = tasks.slice(i, i + BATCH);
+      const results = await Promise.all(slice.map(async (t) => {
+        const data = await fetchThreadsHttp(t.topicId, true);
+        return { ...t, data };
+      }));
+
+      results.forEach((item) => {
+        const posts = Object.values((item.data && item.data.posts) || {});
+        const rxMap = (item.data && item.data.reactions) || {};
+        posts.forEach((p) => {
+          const rxs = Object.values(rxMap[p.id] || {});
+          const likes = rxs.filter((x) => x.type === "likes").length;
+          const anger = rxs.filter((x) => x.type === "anger").length;
+          const cls = p.classCode || item.classCode;
+          byClassCount[cls] = (byClassCount[cls] || 0) + 1;
+          records.push({
+            ...p,
+            classCode: cls,
+            unitId: item.unitId,
+            topicId: item.topicId,
+            likes,
+            anger,
+            totalReactions: likes + anger
+          });
+        });
+      });
+
+      done += slice.length;
+      if (typeof onProgress === "function") {
+        try { onProgress(done, tasks.length); } catch (_) {}
+      }
+    }
+
+    records.sort((a, b) =>
+      String(a.classCode).localeCompare(String(b.classCode))
+      || String(a.unitId).localeCompare(String(b.unitId))
+      || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
+    );
+
+    return { records, byClassCount, totalTasks: tasks.length, fetchedAt: Date.now() };
+  }
+
   function getCourseConfig() {
     return cachedCourseConfig;
   }
@@ -543,8 +644,9 @@
     try {
       const remote = await apiFetch("/course-config", "GET");
       if (remote && typeof remote === "object") {
-        if (force || (Number(remote.updatedAt) || 0) >= (Number(cachedCourseConfig.updatedAt) || 0)) {
-          saveLocalCourseConfig(remote);
+        const norm = normalizeCourseConfig(remote);
+        if (force || (Number(norm.updatedAt) || 0) >= (Number(cachedCourseConfig.updatedAt) || 0)) {
+          saveLocalCourseConfig(norm);
         }
       }
     } catch (_) {}
@@ -552,7 +654,17 @@
   }
 
   async function saveCourseConfig(partial) {
-    const next = { ...cachedCourseConfig, ...partial, updatedAt: Date.now() };
+    if (typeof window.isTeacherUser === "function" && !window.isTeacherUser()) {
+      return { ok: false, error: "僅限教師修改課程設定" };
+    }
+    const next = normalizeCourseConfig({
+      ...cachedCourseConfig,
+      ...partial,
+      unitThreadsEnabled: partial && partial.unitThreadsEnabled
+        ? { ...partial.unitThreadsEnabled }
+        : { ...(cachedCourseConfig.unitThreadsEnabled || {}) },
+      updatedAt: Date.now()
+    });
     saveLocalCourseConfig(next);
     try {
       await apiFetch("/course-config", "PUT", next);
@@ -560,6 +672,22 @@
     } catch (err) {
       return { ok: false, config: next, error: err && err.message };
     }
+  }
+
+  async function setUnitThreadsEnabled(unitId, enabled) {
+    const nextMap = { ...(cachedCourseConfig.unitThreadsEnabled || {}) };
+    if (enabled) nextMap[unitId] = true;
+    else delete nextMap[unitId];
+    return await saveCourseConfig({ unitThreadsEnabled: nextMap });
+  }
+
+  async function setUnitsThreadsBatch(unitIds, enabled) {
+    const nextMap = { ...(cachedCourseConfig.unitThreadsEnabled || {}) };
+    (unitIds || []).forEach((uid) => {
+      if (enabled) nextMap[uid] = true;
+      else delete nextMap[uid];
+    });
+    return await saveCourseConfig({ unitThreadsEnabled: nextMap });
   }
 
   async function testConnection(customUrl) {
@@ -572,7 +700,6 @@
     return { ok: true, ms, data };
   }
 
-  // 監聽使用者互動以喚醒休眠，並定期低頻核對老師開關（30 秒一次，確保既有 Worker 也能快速同步老師即時開關）
   function init() {
     ["pointerdown", "keydown", "scroll", "touchstart"].forEach((ev) => {
       window.addEventListener(ev, wakeFromActivity, { passive: true });
@@ -585,12 +712,11 @@
     });
     connectWebSocket();
     fetchCourseConfig(true);
-    // 每 20 秒同步一次教師開關設定（輕量級單一 JSON，避免師生切換 Threads 開關延遲）
     configPollTimer = setInterval(() => {
       if (!document.hidden && !isIdlePaused) {
         fetchCourseConfig(false);
       }
-    }, 20000);
+    }, 15000);
   }
 
   window.SexEdCloud = {
@@ -607,9 +733,13 @@
     publishPost,
     sendReaction,
     resetTopic,
+    fetchMultiClassRecords,
     getCourseConfig,
+    isUnitThreadsEnabled,
     fetchCourseConfig,
     saveCourseConfig,
+    setUnitThreadsEnabled,
+    setUnitsThreadsBatch,
     testConnection,
     wakeFromActivity
   };

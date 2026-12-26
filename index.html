@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>📖🌈 青春期談談性｜平板互動電子書 × Threads 動態角色思辨教室</title>
-  <meta name="description" content="依據《這世界很亂，你得和女兒談談性》第三、四章（p.114–197）打造的平板互動電子書，含 35 個單元、70 個青少年 Threads 思辨主題、動態四角色頭像、彩虹泡泡與彩虹火焰即時特效，並搭載 Cloudflare WebSocket 零輪詢資料庫。" />
+  <meta name="description" content="依據《這世界很亂，你得和女兒談談性》第三、四章（p.114–197）打造的平板互動電子書，含 35 個單元、35 個青少年 Threads 焦點思辨主題、5 大時尚動態角色、全息彩虹泡泡與霓虹彩虹火焰特效、逐單元教師討論開關，以及 Cloudflare WebSocket 零輪詢資料庫與 Google Sheets／Docs 教師匯出中心。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261219-v8" />
+  <link rel="stylesheet" href="styles.css?v=20261226-v11" />
 </head>
 <body class="gate-locked">
 
@@ -31,7 +31,8 @@
 
         <!-- 教師專用快捷區 -->
         <span id="teacherQuickControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-teal" id="quickThreadsToggleBtn" onclick="quickToggleThreads()">💬 Threads：開放中</button>
+          <button type="button" class="btn btn-sm btn-danger" id="quickThreadsToggleBtn" onclick="quickToggleCurrentUnitThreads()">🔒 本單元討論：已關閉</button>
+          <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 各班紀錄匯出</button>
           <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 教師設定</button>
         </span>
 
@@ -172,21 +173,22 @@
       </div>
 
       <div class="teacher-setting-block">
-        <h4>💬 2. 隨時開啟／關閉全班 Threads 討論</h4>
-        <div class="switch-row" style="margin-bottom:10px;">
-          <div>
-            <div style="font-size:0.86rem;font-weight:800;">Threads 討論總開關</div>
-            <div style="font-size:0.78rem;color:var(--ink-muted);">關閉後全班平板會自動鎖定發言與互動，您隨時可在頂部工具列一鍵切換。</div>
+        <h4>💬 2. 簡易各單元 Threads 討論開關（預設全部關閉，點一下即刻同步全班）</h4>
+        <div class="unit-switch-toolbar">
+          <span id="teacherOpenUnitsBadge" class="badge-pill badge-topic">目前已開放：0 / 35 單元</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" onclick="batchToggleLessonThreads(1, true)">全開第一節課</button>
+            <button type="button" class="btn btn-sm" onclick="batchToggleLessonThreads(1, false)">全關第一節課</button>
+            <button type="button" class="btn btn-sm" onclick="batchToggleLessonThreads(2, true)">全開第二節課</button>
+            <button type="button" class="btn btn-sm" onclick="batchToggleLessonThreads(2, false)">全關第二節課</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="batchToggleAllUnitsThreads(false)">🔒 全部關閉</button>
           </div>
-          <label class="toggle-pill">
-            <input type="checkbox" id="teacherThreadsToggle" />
-            <span>開啟 Threads 討論</span>
-          </label>
         </div>
-        <div class="form-field">
-          <label for="teacherLockModeSelect">關閉 Threads 時的學生畫面呈現方式</label>
+        <div id="teacherUnitSwitchContainer"></div>
+        <div class="form-field" style="margin-top:10px;">
+          <label for="teacherLockModeSelect">單元關閉 Threads 時的學生畫面呈現方式</label>
           <select id="teacherLockModeSelect" class="form-select">
-            <option value="readonly">唯讀模式（可瀏覽既有討論串，鎖定發言與按讚炎上）</option>
+            <option value="readonly">唯讀模式（可瀏覽既有討論串，鎖定發言與認同／炎上）</option>
             <option value="hide">完全隱藏模式（學生畫面僅顯示電子書，隱藏討論區）</option>
           </select>
         </div>
@@ -210,16 +212,68 @@
     </div>
   </div>
 
+  <!-- 教師專屬：所有班級即時留言紀錄彙整與 Google Sheets / Google Docs 轉換中心 -->
+  <div class="modal-backdrop" id="teacherRecordsModal" onclick="if(event.target===this) closeTeacherRecordsModal()">
+    <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="teacherRecordsTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="teacherRecordsTitle">📊 教師專屬：各班留言紀錄中心（轉換 Google Sheets / Google Docs）</h3>
+          <div style="font-size:0.79rem;color:var(--ink-muted);font-weight:600;margin-top:2px;">
+            即時彙整九年級各班（301–312）雲端留言與彩虹認同／炎上統計，此功能僅限指導老師使用。
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="closeTeacherRecordsModal()">關閉 ✕</button>
+      </div>
+
+      <div class="teacher-setting-block">
+        <div class="form-grid" style="margin-bottom:8px;">
+          <div class="form-field">
+            <label for="exportClassScopeSelect">班級範圍</label>
+            <select id="exportClassScopeSelect" class="form-select" onchange="refreshTeacherRecordsCenter()">
+              <option value="all">全部九年級班級（301–312 共 12 班）</option>
+              <option value="current">僅目前檢視班級</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="exportUnitScopeSelect">單元範圍</label>
+            <select id="exportUnitScopeSelect" class="form-select" onchange="refreshTeacherRecordsCenter()">
+              <option value="current">僅目前閱讀單元</option>
+              <option value="lesson1">第一節課全部（第三章 14 單元）</option>
+              <option value="lesson2">第二節課全部（第四章 21 單元）</option>
+              <option value="all">全書全部（35 單元）</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span id="exportStatusLabel" style="font-size:0.82rem;font-weight:800;color:var(--indigo);">準備載入即時紀錄...</span>
+          <button type="button" class="btn btn-sm" onclick="refreshTeacherRecordsCenter()">🔄 重新抓取最新雲端紀錄</button>
+        </div>
+        <div class="export-class-grid" id="exportClassStatsGrid"></div>
+      </div>
+
+      <div class="export-action-grid">
+        <button type="button" class="btn btn-teal" onclick="exportRecordsToGoogleSheetsCsv()">📗 下載 Google Sheets (.csv)</button>
+        <button type="button" class="btn" style="border-color:#0d9488;color:var(--teal);" onclick="copyAndOpenGoogleSheets()">📋 複製表格並開啟 Google Sheets</button>
+        <button type="button" class="btn btn-primary" onclick="exportRecordsToGoogleDocsWord()">📘 下載 Google Docs (.doc 精美排版)</button>
+        <button type="button" class="btn" style="border-color:#7c3aed;color:var(--indigo);" onclick="copyAndOpenGoogleDocs()">📝 複製富文本並開啟 Google Docs</button>
+      </div>
+
+      <div class="export-preview-wrap" id="exportPreviewWrap">
+        <div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">尚無留言紀錄</div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20261219-v4"></script>
-  <script src="sync-config.js?v=20261219-v4"></script>
-  <script src="cloud-sync.js?v=20261219-v4"></script>
-  <script src="data-ch3.js?v=20261219-v9"></script>
-  <script src="data-ch4a.js?v=20261219-v9"></script>
-  <script src="data-ch4b.js?v=20261219-v9"></script>
-  <script src="app.js?v=20261219-v10"></script>
+  <script src="students-auth.js?v=20261226-v11"></script>
+  <script src="sync-config.js?v=20261226-v11"></script>
+  <script src="cloud-sync.js?v=20261226-v11"></script>
+  <script src="data-ch3.js?v=20261226-v11"></script>
+  <script src="data-ch4a.js?v=20261226-v11"></script>
+  <script src="data-ch4b.js?v=20261226-v11"></script>
+  <script src="app.js?v=20261226-v11"></script>
 </body>
 </html>
