@@ -2364,3 +2364,90 @@ body.gate-locked .app-layout {
     gap: 10px;
   }
 }
+
+/* ==================== v13.1 修正討論區角色立繪上半身裁切 & 隱藏動漫入口 ==================== */
+.anime-launch-card {
+  display: none !important;
+}
+
+.role-grid {
+  padding-top: 8px;
+  padding-bottom: 6px;
+}
+
+.role-btn {
+  padding: 10px 6px 8px;
+  overflow: visible;
+}
+
+/* 完整顯示 1:3 全身日韓潮流立繪（頭頂到鞋底零裁切，包含 hover/active 放大態） */
+.cute-avatar {
+  width: 82px;
+  height: 158px;
+  padding: 12px 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.cute-avatar.sm {
+  width: 60px;
+  height: 122px;
+  padding: 8px 3px 6px;
+}
+
+.role-btn:hover .role-standee-img,
+.role-btn.active .role-standee-img {
+  transform: translateY(-2px) scale(1.03);
+}
+
+/* 關鍵修復：<picture> 預設為 inline 會導致 img height:100% 失控爆框切頭 */
+.cute-avatar picture {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+.role-standee-img {
+  display: block;
+  width: auto !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  object-position: bottom center !important;
+}
+
+@media (max-width: 960px) {
+  .role-grid {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: visible;
+    gap: 8px;
+    padding: 8px 2px 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .role-btn {
+    flex: 0 0 92px;
+  }
+
+  .cute-avatar {
+    width: 72px;
+    height: 140px;
+    padding: 7px 3px 7px;
+  }
+
+  .cute-avatar.sm {
+    width: 52px;
+    height: 108px;
+    padding: 5px 2px 5px;
+  }
+}

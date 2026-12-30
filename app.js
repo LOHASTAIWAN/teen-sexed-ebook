@@ -444,46 +444,6 @@
     const canPrev = prevUnit && isUnitAllowedForUser(prevUnit.id);
     const canNext = nextUnit && isUnitAllowedForUser(nextUnit.id);
     const unitThreadsOn = window.SexEdCloud.isUnitThreadsEnabled(unit.id);
-    const animeEp = (window.ANIME_EPISODES || []).find((e) => e.unitId === unit.id);
-    const animeSceneUrl = animeEp && window.ANIME_SCENES ? window.ANIME_SCENES[animeEp.scene] : "assets/anime/scene_01_classroom_sunrise.webp";
-    const animeBgmLabel = animeEp && window.ANIME_BGM_LABELS ? window.ANIME_BGM_LABELS[animeEp.mood] : "🎹 溫馨校園";
-    const animeCardHtml = animeEp
-      ? `
-        <a class="anime-launch-card" href="case-anime.html?unit=${encodeURIComponent(unit.id)}&autoplay=1" title="點擊以全螢幕開啟本單元日版動畫劇場">
-          <div class="anime-launch-thumb-wrap">
-            <img class="anime-launch-thumb" src="${animeSceneUrl}" alt="${escapeHtml(unit.title)} 動畫預覽" loading="lazy" />
-            <div class="anime-launch-play-ring"><span class="anime-launch-play-btn" aria-hidden="true">▶</span></div>
-          </div>
-          <div class="anime-launch-body">
-            <div class="anime-launch-badges">
-              <span class="anime-launch-pill hot">🎬 ${escapeHtml(animeEp.epLabel)} 4 幕爆笑小劇場</span>
-              <span class="anime-launch-pill">${escapeHtml(animeBgmLabel)}</span>
-              <span class="anime-launch-pill">滿版雙角色對戲</span>
-            </div>
-            <div class="anime-launch-title">${escapeHtml(animeEp.title)}</div>
-            <div class="anime-launch-desc">💡 ${escapeHtml(animeEp.punchline || "拒絕說教！真實校園爆笑對話 × 櫻花光影滿版全螢幕播放。")}</div>
-            <div class="anime-launch-cta">▶ 一鍵滿版開演本集小劇場 →</div>
-          </div>
-        </a>
-      `
-      : `
-        <a class="anime-launch-card" href="case-anime.html" title="開啟第二節課第四章 21 單元日版動畫劇場">
-          <div class="anime-launch-thumb-wrap">
-            <img class="anime-launch-thumb" src="assets/anime/scene_02_rooftop_clouds.webp" alt="第四章動畫劇場預覽" loading="lazy" />
-            <div class="anime-launch-play-ring"><span class="anime-launch-play-btn" aria-hidden="true">▶</span></div>
-          </div>
-          <div class="anime-launch-body">
-            <div class="anime-launch-badges">
-              <span class="anime-launch-pill hot">🎬 零說教小劇場</span>
-              <span class="anime-launch-pill">21 集 × 4 幕對話</span>
-              <span class="anime-launch-pill">84 句台灣國語配音</span>
-            </div>
-            <div class="anime-launch-title">《青春期小劇場：別再裝沒事了！》</div>
-            <div class="anime-launch-desc">滿版日式浪漫光影 × 雙角色對手戲 × 爆笑台灣國中日常，大電視與平板皆零黑邊！</div>
-            <div class="anime-launch-cta">▶ 搶先開啟滿版動畫劇場 →</div>
-          </div>
-        </a>
-      `;
 
     const paper = document.getElementById("ebookPaper");
     if (!paper) return;
@@ -500,8 +460,6 @@
 
       <h2 class="ebook-title">${escapeHtml(unit.title)}</h2>
       <p class="ebook-lead">${escapeHtml(unit.lead)}</p>
-
-      ${animeCardHtml}
 
       <blockquote class="ebook-quote-card">
         ✨ ${escapeHtml(unit.quote)}
