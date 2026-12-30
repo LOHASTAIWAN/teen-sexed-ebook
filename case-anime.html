@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>🎬 虛擬日版風格動畫劇場｜青春期談談性（第四章 21 單元）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #070913;
+      --glass: rgba(12, 16, 32, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --pink: #ec4899;
+      --purple: #8b5cf6;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --ink: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--ink);
+      font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .theater-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /* 16:9 日漫電影背景與 Ken Burns 慢速運鏡 */
+    .scene-backdrop {
+      position: absolute;
+      inset: -4%;
+      background-size: cover;
+      background-position: center;
+      filter: brightness(0.86) saturate(1.12);
+      transition: background-image 0.55s ease;
+      transform: scale(1.02);
+      will-change: transform;
+    }
+
+    .scene-backdrop.kenburns-active {
+      animation: kenBurns 24s ease-in-out infinite alternate;
+    }
+
+    @keyframes kenBurns {
+      0% { transform: scale(1.02) translate(0%, 0%); }
+      100% { transform: scale(1.11) translate(-1.8%, -1.2%); }
+    }
+
+    /* 電影感暗角與光暈遮罩，確保大電視字幕 100% 高對比清晰 */
+    .cinema-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(6, 9, 20, 0.72) 0%, rgba(6, 9, 20, 0.1) 24%, rgba(6, 9, 20, 0.14) 52%, rgba(5, 7, 16, 0.92) 100%),
+        radial-gradient(circle at 50% 42%, transparent 40%, rgba(4, 6, 14, 0.55) 100%);
+      pointer-events: none;
+    }
+
+    /* 飄浮星塵光斑 */
+    .light-motes {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(2px 2px at 18% 28%, rgba(255, 255, 255, 0.55), transparent),
+        radial-gradient(3px 3px at 72% 22%, rgba(254, 240, 138, 0.45), transparent),
+        radial-gradient(2px 2px at 42% 60%, rgba(125, 211, 252, 0.45), transparent),
+        radial-gradient(2.5px 2.5px at 84% 48%, rgba(244, 114, 182, 0.4), transparent);
+      animation: floatMotes 10s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatMotes {
+      0% { transform: translateY(0px); opacity: 0.75; }
+      100% { transform: translateY(-18px); opacity: 1; }
+    }
+
+    /* 虛擬角色透明立繪舞台 */
+    .character-layer {
+      position: absolute;
+      bottom: 132px;
+      height: min(62vh, 560px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), right 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s ease;
+      z-index: 4;
+    }
+
+    .character-layer.side-left {
+      left: clamp(20px, 7vw, 110px);
+      transform: translateX(0);
+    }
+
+    .character-layer.side-right {
+      right: clamp(20px, 7vw, 110px);
+      transform: translateX(0);
+    }
+
+    .character-layer.side-center {
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .character-img {
+      height: 100%;
+      width: auto;
+      max-width: 42vw;
+      object-fit: contain;
+      filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.58)) drop-shadow(0 0 18px rgba(255, 255, 255, 0.22));
+      animation: charIdle 4.2s ease-in-out infinite;
+    }
+
+    .theater-root.speaking .character-img {
+      animation: charSpeak 1.6s ease-in-out infinite;
+      filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 26px rgba(244, 114, 182, 0.45));
+    }
+
+    @keyframes charIdle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes charSpeak {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-9px) scale(1.018); }
+    }
+
+    /* 頂部玻璃標題列 */
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: linear-gradient(180deg, rgba(6, 9, 20, 0.85) 0%, transparent 100%);
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stage-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .pill-ep {
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .pill-bgm {
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    .pill-ver {
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .stage-ep-title {
+      margin: 0;
+      font-family: "Noto Serif TC", serif;
+      font-size: clamp(1.05rem, 2.2vw, 1.6rem);
+      font-weight: 900;
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 58vw;
+    }
+
+    .stage-ep-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .tv-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.14s, background 0.14s, border-color 0.14s;
+    }
+
+    .tv-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.38);
+      transform: translateY(-1px);
+    }
+
+    .tv-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tv-btn-primary {
+      background: linear-gradient(135deg, #db2777, #7c3aed);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .tv-btn.active {
+      border-color: #38bdf8;
+      background: rgba(14, 165, 233, 0.28);
+      color: #bae6fd;
+    }
+
+    /* 電影雙層大字幕區（專為 70 吋教室大電視後排清晰閱讀） */
+    .subtitle-dock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 66px;
+      z-index: 15;
+      padding: 0 clamp(14px, 5vw, 72px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .subtitle-card {
+      width: 100%;
+      max-width: 1120px;
+      background: rgba(8, 11, 24, 0.82);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(14px);
+      border-radius: 18px;
+      padding: clamp(12px, 1.8vw, 20px) clamp(16px, 2.6vw, 30px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    .speaker-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .speaker-name {
+      display: inline-block;
+      padding: 2px 11px;
+      border-radius: 999px;
+      font-size: clamp(0.78rem, 1.1vw, 0.96rem);
+      font-weight: 900;
+      color: #fff;
+      background: var(--pink);
+    }
+
+    .speaker-voice {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .subtitle-text {
+      margin: 0;
+      font-size: clamp(1rem, 2.05vw, 1.65rem);
+      font-weight: 800;
+      line-height: 1.55;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+      letter-spacing: 0.02em;
+    }
+
+    .takeaway-line {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: clamp(0.76rem, 1.15vw, 0.98rem);
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    /* 底部播放控制列 */
+    .control-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 60px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(6, 9, 20, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .seek-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 100px;
+    }
+
+    .time-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 34px;
+      text-align: center;
+    }
+
+    #audioSeekBar {
+      flex: 1;
+      accent-color: #ec4899;
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .shortcut-hint {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* 開始播放迎賓遮罩（解鎖瀏覽器自動播放音訊政策） */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 20px;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.55), rgba(4, 6, 15, 0.86));
+      backdrop-filter: blur(6px);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .start-play-btn {
+      font-size: clamp(1.1rem, 2vw, 1.45rem);
+      font-weight: 900;
+      padding: 16px 36px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background: linear-gradient(135deg, #ec4899, #8b5cf6, #0ea5e9);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 14px 40px rgba(236, 72, 153, 0.48);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .start-play-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 18px 48px rgba(139, 92, 246, 0.58);
+    }
+
+    /* 右側可收合 21 單元章節抽屜 */
+    .episode-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 60px;
+      width: min(340px, 88vw);
+      z-index: 25;
+      background: rgba(10, 14, 28, 0.94);
+      border-left: 1px solid var(--glass-border);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s ease;
+    }
+
+    .episode-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--glass-border);
+      font-weight: 900;
+      font-size: 0.92rem;
+    }
+
+    .episode-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ep-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 7px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+
+    .ep-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .ep-item.active {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(139, 92, 246, 0.28));
+      border-color: #f472b6;
+    }
+
+    .ep-thumb {
+      width: 72px;
+      height: 42px;
+      border-radius: 7px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #1e293b;
+    }
+
+    .ep-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ep-kicker {
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #f9a8d4;
+    }
+
+    .ep-title {
+      font-size: 0.8rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ep-sub {
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .theater-toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .theater-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 768px) {
+      .shortcut-hint { display: none; }
+      .character-layer {
+        bottom: 185px;
+        height: 44vh;
+      }
+      .character-layer.side-left,
+      .character-layer.side-right {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+      }
+      .stage-ep-title { max-width: 78vw; }
+      .control-bar { padding: 6px 8px; gap: 6px; }
+      .tv-btn { padding: 5px 9px; font-size: 0.76rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="theater-root" id="theaterRoot">
+    <!-- 16:9 日漫電影背景 -->
+    <div class="scene-backdrop kenburns-active" id="sceneBackdrop"></div>
+    <div class="cinema-vignette"></div>
+    <div class="light-motes"></div>
+
+    <!-- 虛擬人物透明立繪層 -->
+    <div class="character-layer side-center" id="characterLayer">
+      <img class="character-img" id="characterImg" src="assets/anime/role_mom.webp" alt="角色立繪" />
+    </div>
+
+    <!-- 頂部玻璃標題列 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <a href="index.html" class="tv-btn">← 電子書</a>
+        <div class="stage-title-wrap">
+          <div class="badge-row">
+            <span class="pill pill-ep" id="stageEpBadge">序幕</span>
+            <span class="pill pill-bgm" id="stageBgmBadge">🎹 溫馨校園</span>
+            <span class="pill" id="episodeCounter">1 / 24</span>
+          </div>
+          <h1 class="stage-ep-title" id="stageEpTitle">第四章動畫劇場｜青春期女孩最想知道的問題</h1>
+          <div class="stage-ep-sub" id="stageEpSub">21 個真實提問 · 日系光影 × 台灣國語真人配音</div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <a id="btnOpenThreads" href="index.html" class="tv-btn tv-btn-primary">💬 本單元討論</a>
+        <button type="button" class="tv-btn" onclick="window.AnimeTheater.toggleDrawer()">📋 單元選單</button>
+        <button type="button" class="tv-btn" onclick="window.AnimeTheater.toggleFullscreen()" title="切換大電視全螢幕（快捷鍵 F）">⛶ 全螢幕</button>
+        <span class="pill pill-ver">v12.5 | 2026-12-30 15:35</span>
+      </div>
+    </header>
+
+    <!-- 迎賓一鍵開播遮罩 -->
+    <div class="start-overlay" id="startOverlay">
+      <div style="font-size:0.9rem;font-weight:800;color:#f9a8d4;letter-spacing:0.12em;">JAPANESE ANIME CINEMA EDITION</div>
+      <h2 style="margin:0;font-family:'Noto Serif TC',serif;font-size:clamp(1.6rem,3.6vw,2.6rem);text-shadow:0 6px 24px rgba(0,0,0,0.8);">
+        🎬 青春期談談性｜第四章 21 單元動畫劇場
+      </h2>
+      <p style="margin:0;max-width:620px;color:#e2e8f0;font-size:clamp(0.88rem,1.4vw,1.08rem);line-height:1.6;">
+        12 張 16:9 日系高解析場景 × 5 位虛擬角色 × 24 段台灣國語神經網路配音 × 多情緒鋼琴弦樂自動避讓配樂
+      </p>
+      <button type="button" class="start-play-btn" onclick="window.AnimeTheater.play()">▶ 立即全螢幕感官開播</button>
+      <div style="font-size:0.78rem;color:#cbd5e1;font-weight:700;">
+        快捷鍵：空白鍵 播放／暫停 ｜ ← / → 上／下一單元 ｜ F 全螢幕 ｜ M 靜音配樂
+      </div>
+    </div>
+
+    <!-- 電影雙層高對比字幕 -->
+    <section class="subtitle-dock" aria-live="polite">
+      <div class="subtitle-card">
+        <div class="speaker-row">
+          <span class="speaker-name" id="speakerName">溫柔旁白</span>
+          <span class="speaker-voice" id="speakerVoice">台灣女聲 · HsiaoChen</span>
+        </div>
+        <p class="subtitle-text" id="subtitleText"></p>
+        <div class="takeaway-line" id="takeawayText"></div>
+      </div>
+    </section>
+
+    <!-- 底部控制列 -->
+    <footer class="control-bar">
+      <div class="ctrl-group">
+        <button type="button" class="tv-btn" id="btnPrevEp" onclick="window.AnimeTheater.prev()" title="上一句（←）">◀</button>
+        <button type="button" class="tv-btn tv-btn-primary" id="btnPlayPause" onclick="window.AnimeTheater.togglePlay()">▶ 播放</button>
+        <button type="button" class="tv-btn" id="btnNextEp" onclick="window.AnimeTheater.next()" title="下一句（→）">▶</button>
+      </div>
+
+      <div class="seek-wrap">
+        <span class="time-label" id="timeCurrent">0:00</span>
+        <input type="range" id="audioSeekBar" min="0" max="100" value="0" aria-label="播放進度" />
+        <span class="time-label" id="timeDuration">--:--</span>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="shortcut-hint">Space 播停 · ←→ 切換 · F 全螢幕 · M 靜音</span>
+        <button type="button" class="tv-btn active" id="btnAutoNext" onclick="window.AnimeTheater.toggleAutoNext()">🔁 連播</button>
+        <button type="button" class="tv-btn" id="btnMuteBgm" onclick="window.AnimeTheater.toggleMuteBgm()">🎵 BGM開啟</button>
+      </div>
+    </footer>
+
+    <!-- 右側 24 段章節選單抽屜 -->
+    <aside class="episode-drawer" id="episodeDrawer" aria-label="第四章動畫單元選單">
+      <div class="drawer-head">
+        <span>🎬 第四章 21 單元播放清單</span>
+        <button type="button" class="tv-btn" onclick="window.AnimeTheater.toggleDrawer()" style="min-height:30px;padding:3px 9px;">✕</button>
+      </div>
+      <div class="episode-list" id="episodeListWrap"></div>
+    </aside>
+
+    <div class="theater-toast" id="theaterToast" role="status"></div>
+  </div>
+
+  <script src="anime-data.js?v=20261230-v12.5"></script>
+  <script src="anime-player.js?v=20261230-v12.5"></script>
+</body>
+</html>

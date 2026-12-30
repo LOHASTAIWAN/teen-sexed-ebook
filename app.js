@@ -444,6 +444,46 @@
     const canPrev = prevUnit && isUnitAllowedForUser(prevUnit.id);
     const canNext = nextUnit && isUnitAllowedForUser(nextUnit.id);
     const unitThreadsOn = window.SexEdCloud.isUnitThreadsEnabled(unit.id);
+    const animeEp = (window.ANIME_EPISODES || []).find((e) => e.unitId === unit.id);
+    const animeSceneUrl = animeEp && window.ANIME_SCENES ? window.ANIME_SCENES[animeEp.scene] : "assets/anime/scene_01_classroom_sunrise.webp";
+    const animeBgmLabel = animeEp && window.ANIME_BGM_LABELS ? window.ANIME_BGM_LABELS[animeEp.mood] : "🎹 溫馨校園";
+    const animeCardHtml = animeEp
+      ? `
+        <a class="anime-launch-card" href="case-anime.html?unit=${encodeURIComponent(unit.id)}&autoplay=1" title="點擊以全螢幕開啟本單元日版動畫劇場">
+          <div class="anime-launch-thumb-wrap">
+            <img class="anime-launch-thumb" src="${animeSceneUrl}" alt="${escapeHtml(unit.title)} 動畫預覽" loading="lazy" />
+            <div class="anime-launch-play-ring"><span class="anime-launch-play-btn" aria-hidden="true">▶</span></div>
+          </div>
+          <div class="anime-launch-body">
+            <div class="anime-launch-badges">
+              <span class="anime-launch-pill hot">🎬 ${escapeHtml(animeEp.epLabel)} 日版動畫劇場</span>
+              <span class="anime-launch-pill">${escapeHtml(animeBgmLabel)}</span>
+              <span class="anime-launch-pill">台灣國語真人配音</span>
+            </div>
+            <div class="anime-launch-title">${escapeHtml(animeEp.title)}</div>
+            <div class="anime-launch-desc">點擊即刻進入大電視全螢幕播放（支援空白鍵播停、←/→ 切換單元、F 全螢幕、M 靜音配樂）。</div>
+            <div class="anime-launch-cta">▶ 一鍵開播本單元動畫 →</div>
+          </div>
+        </a>
+      `
+      : `
+        <a class="anime-launch-card" href="case-anime.html" title="開啟第二節課第四章 21 單元日版動畫劇場">
+          <div class="anime-launch-thumb-wrap">
+            <img class="anime-launch-thumb" src="assets/anime/scene_02_rooftop_clouds.webp" alt="第四章動畫劇場預覽" loading="lazy" />
+            <div class="anime-launch-play-ring"><span class="anime-launch-play-btn" aria-hidden="true">▶</span></div>
+          </div>
+          <div class="anime-launch-body">
+            <div class="anime-launch-badges">
+              <span class="anime-launch-pill hot">🎬 第二節課限定</span>
+              <span class="anime-launch-pill">21 單元完整收錄</span>
+              <span class="anime-launch-pill">24 段台灣國語配音</span>
+            </div>
+            <div class="anime-launch-title">青春期談談性｜虛擬日版風格動畫劇場</div>
+            <div class="anime-launch-desc">第四章全部 21 單元已升級 16:9 日系高解析場景 × 多情緒鋼琴弦樂配樂 × 大電視全螢幕劇場！</div>
+            <div class="anime-launch-cta">▶ 搶先開啟第四章動畫劇場 →</div>
+          </div>
+        </a>
+      `;
 
     const paper = document.getElementById("ebookPaper");
     if (!paper) return;
@@ -460,6 +500,8 @@
 
       <h2 class="ebook-title">${escapeHtml(unit.title)}</h2>
       <p class="ebook-lead">${escapeHtml(unit.lead)}</p>
+
+      ${animeCardHtml}
 
       <blockquote class="ebook-quote-card">
         ✨ ${escapeHtml(unit.quote)}
@@ -1471,6 +1513,19 @@
     });
 
     window.SexEdCloud.init();
+
+    // 支援從動畫劇場返回特定單元與討論分頁 (?unit=c4-uXX&tab=threads)
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const qUnit = qs.get("unit");
+      const qTab = qs.get("tab");
+      if (qUnit && allUnits.some((u) => u.id === qUnit)) {
+        currentUnitId = qUnit;
+      }
+      if (qTab === "threads" || qTab === "ebook") {
+        activeViewTab = qTab;
+      }
+    } catch (_) {}
 
     const user = window.getEffectiveUser && window.getEffectiveUser();
     if (user) {
