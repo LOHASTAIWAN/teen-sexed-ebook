@@ -3,44 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>📖🌈 青春期談談性｜平板互動電子書 × Threads 動態角色思辨教室</title>
+  <title>📖🌈 青春期談談性｜互動電子書 × Threads 討論</title>
   <meta name="description" content="依據《這世界很亂，你得和女兒談談性》第三、四章（p.114–197）打造的平板互動電子書，含 35 個單元、35 個青少年 Threads 焦點思辨主題、5 大時尚動態角色、全息彩虹泡泡與霓虹彩虹火焰特效、逐單元教師討論開關，以及 Cloudflare WebSocket 零輪詢資料庫與 Google Sheets／Docs 教師匯出中心。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261226-v11" />
+  <link rel="stylesheet" href="styles.css?v=20261230-v12" />
 </head>
 <body class="gate-locked">
 
-  <!-- 頂部工具列 -->
+  <!-- 頂部極簡工具列 -->
   <header class="top-header">
     <div class="header-inner">
       <div class="brand-wrap">
-        <button type="button" class="btn btn-sm btn-ghost" onclick="toggleTocDrawer()" title="開啟／收合章節目錄">☰ 目錄</button>
+        <button type="button" class="btn btn-sm btn-ghost toc-trigger-btn" onclick="toggleTocDrawer()" title="開啟／收合章節目錄">☰ 目錄</button>
         <div class="brand-logo" aria-hidden="true">📖</div>
-        <div>
+        <div class="brand-text">
           <h1 class="brand-title">青春期談談性｜互動電子書</h1>
-          <p class="brand-sub">第一節課：第三章 14 單元 × 第二節課：第四章 21 單元 · 精選 Threads 角色思辨</p>
         </div>
       </div>
 
       <div class="toolbar">
         <span class="cloud-badge" id="cloudStatusBadge" title="Cloudflare Workers + SQLite Durable Objects WebSocket 零輪詢省流架構">
-          <span class="cloud-dot"></span><span>Cloudflare 連線中...</span>
+          <span class="cloud-dot"></span><span>連線中</span>
         </span>
 
         <!-- 教師專用快捷區 -->
         <span id="teacherQuickControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm btn-danger" id="quickThreadsToggleBtn" onclick="quickToggleCurrentUnitThreads()">🔒 本單元討論：已關閉</button>
-          <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 各班紀錄匯出</button>
-          <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 教師設定</button>
+          <button type="button" class="btn btn-sm btn-danger" id="quickThreadsToggleBtn" onclick="quickToggleCurrentUnitThreads()">🔒 本單元：關閉</button>
+          <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 匯出</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 設定</button>
         </span>
 
         <button type="button" class="btn btn-sm" id="fontBtn" onclick="cycleFontSize()" title="切換電子書閱讀字體大小">A+</button>
-        <button type="button" class="btn btn-sm" id="themeBtn" onclick="toggleThemeMode()" title="切換明亮／護眼深色模式">🌙 護眼</button>
+        <button type="button" class="btn btn-sm" id="themeBtn" onclick="toggleThemeMode()" title="切換明亮／護眼深色模式">🌙</button>
 
         <span id="userStatusPill" class="user-pill" style="display:none;"></span>
-        <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">🚪 登出</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">登出</button>
+
+        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v12.0 | 2026-12-30 15:25</span>
       </div>
     </div>
     <div class="reading-progress-track">
@@ -50,17 +51,23 @@
 
   <div class="mobile-drawer-mask" id="mobileDrawerMask" onclick="closeMobileDrawer()"></div>
 
-  <!-- 主工作區：左側章節目錄 ＋ 右側電子書與 Threads 討論 -->
+  <!-- 主工作區：左側章節目錄 ＋ 右側聚焦閱讀／討論區 -->
   <div class="app-layout" id="appLayout">
     <aside class="toc-sidebar" id="tocSidebar" aria-label="電子書章節目錄">
       <div class="toc-header">
-        <h2 class="toc-title">📚 章節與單元目錄（35 單元）</h2>
+        <h2 class="toc-title">📚 單元目錄（35）</h2>
         <button type="button" class="btn btn-sm btn-ghost" onclick="toggleTocDrawer()" style="padding:4px 9px;">✕</button>
+      </div>
+      <div class="toc-filter-pills" id="tocFilterPills" role="group" aria-label="篩選單元">
+        <button type="button" class="toc-filter-btn active" data-filter="all" onclick="setTocFilter('all')">全部</button>
+        <button type="button" class="toc-filter-btn" data-filter="1" onclick="setTocFilter('1')">第一節 Ch3</button>
+        <button type="button" class="toc-filter-btn" data-filter="2" onclick="setTocFilter('2')">第二節 Ch4</button>
+        <button type="button" class="toc-filter-btn" data-filter="open" onclick="setTocFilter('open')">💬 開放中</button>
       </div>
       <input
         type="search"
         class="toc-search"
-        placeholder="搜尋單元標題或關鍵字（如：初經、避孕）..."
+        placeholder="搜尋關鍵字（如：初經、避孕）..."
         oninput="handleTocSearch(this.value)"
         aria-label="搜尋單元"
       />
@@ -68,8 +75,8 @@
     </aside>
 
     <main class="reader-column">
-      <!-- 第一節課／第二節課快速切換列 -->
-      <nav class="lesson-bar" id="lessonNavBar" aria-label="課程節次切換"></nav>
+      <!-- 固定隨行極簡導覽列：隨時 1 秒切換「單元」與「電子書 / Threads 討論」 -->
+      <nav class="quick-focus-bar" id="quickFocusBar" aria-label="單元與討論切換列"></nav>
 
       <!-- 精裝電子書閱讀頁 -->
       <article class="ebook-paper" id="ebookPaper" aria-label="電子書單元內文"></article>
@@ -268,12 +275,12 @@
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20261226-v11"></script>
-  <script src="sync-config.js?v=20261226-v11"></script>
-  <script src="cloud-sync.js?v=20261226-v11"></script>
-  <script src="data-ch3.js?v=20261226-v11"></script>
-  <script src="data-ch4a.js?v=20261226-v11"></script>
-  <script src="data-ch4b.js?v=20261226-v11"></script>
-  <script src="app.js?v=20261226-v11"></script>
+  <script src="students-auth.js?v=20261230-v12"></script>
+  <script src="sync-config.js?v=20261230-v12"></script>
+  <script src="cloud-sync.js?v=20261230-v12"></script>
+  <script src="data-ch3.js?v=20261230-v12"></script>
+  <script src="data-ch4a.js?v=20261230-v12"></script>
+  <script src="data-ch4b.js?v=20261230-v12"></script>
+  <script src="app.js?v=20261230-v12"></script>
 </body>
 </html>

@@ -78,6 +78,8 @@
   let currentPromptKey = "t1";
   let selectedRoleId = "girl";
   let sortBy = "latest"; // "latest" | "likes" | "anger" | "total"
+  let activeViewTab = "ebook"; // "ebook" | "threads"
+  let tocFilter = "all"; // "all" | "1" | "2" | "open"
   let tocSearchText = "";
   let currentTopicData = { posts: {}, reactions: {}, rev: { v: 0 } };
   let lastSubmitAt = 0;
@@ -297,9 +299,15 @@
     const cfg = window.SexEdCloud.getCourseConfig();
     const kw = tocSearchText.trim().toLowerCase();
 
+    document.querySelectorAll(".toc-filter-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-filter") === tocFilter);
+    });
+
     let html = "";
     (window.SEXED_BOOK.chapters || []).forEach((ch) => {
+      if ((tocFilter === "1" || tocFilter === "2") && String(ch.lesson) !== tocFilter) return;
       const units = ch.units.filter((u) => {
+        if (tocFilter === "open" && !window.SexEdCloud.isUnitThreadsEnabled(u.id)) return false;
         if (!kw) return true;
         return (u.title + u.tag + u.pages + u.lead).toLowerCase().includes(kw);
       });
@@ -324,13 +332,10 @@
                   class="toc-unit-btn ${active ? "active" : ""} ${allowed ? "" : "locked"}"
                   onclick="selectUnit('${u.id}')">
                   <span class="toc-unit-num">${u.number}</span>
-                  <span style="flex:1;">
-                    ${allowed ? "" : "🔒 "}${escapeHtml(u.title)}
-                    ${isStart ? `<span class="toc-start-tag">起點</span>` : ""}
+                  <span style="flex:1;min-width:0;">
+                    ${allowed ? "" : "🔒 "}${escapeHtml(u.title)}${isStart ? `<span class="toc-start-tag">起點</span>` : ""}
                   </span>
-                  <span class="toc-threads-pill ${threadsOn ? "open" : "closed"}" title="${threadsOn ? "本單元 Threads 討論開放中" : "本單元 Threads 討論已關閉"}">
-                    ${threadsOn ? "💬開放" : "🔒關閉"}
-                  </span>
+                  ${threadsOn ? `<span class="toc-open-dot" title="本單元 Threads 討論開放中">💬</span>` : ""}
                 </button>
               `;
             }).join("")}
@@ -339,35 +344,80 @@
       `;
     });
 
-    container.innerHTML = html || `<p style="color:var(--ink-muted);font-size:0.85rem;text-align:center;">找不到符合的單元</p>`;
+    const emptyMsg = tocFilter === "open"
+      ? "目前尚無開放中的討論單元，請等候老師開啟。"
+      : "找不到符合的單元";
+    container.innerHTML = html || `<p style="color:var(--ink-muted);font-size:0.84rem;text-align:center;padding:12px 6px;">${emptyMsg}</p>`;
   }
 
-  // ==================== 渲染兩節課切換列 ====================
-  function renderLessonBar() {
-    const nav = document.getElementById("lessonNavBar");
+  window.setTocFilter = function (filter) {
+    tocFilter = ["all", "1", "2", "open"].includes(filter) ? filter : "all";
+    renderToc();
+  };
+
+  // ==================== 隨行極簡導覽列（單元選擇 ＋ 電子書／Threads 雙分頁） ====================
+  function getCurrentRealPostCount() {
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    const isTeacher = window.isTeacherUser && window.isTeacherUser();
+    const postsMap = (currentTopicData && currentTopicData.posts) || {};
+    return Object.values(postsMap).filter((p) => {
+      if (!p || typeof p !== "object") return false;
+      if (!user || isTeacher) return true;
+      return !p.classCode || String(p.classCode) === String(user.classCode) || Boolean(p.isTeacher);
+    }).length;
+  }
+
+  function applyViewVisibility() {
+    const paper = document.getElementById("ebookPaper");
+    const panel = document.getElementById("threadsPanel");
+    if (paper) paper.classList.toggle("view-hidden", activeViewTab !== "ebook");
+    if (panel) panel.classList.toggle("view-hidden", activeViewTab !== "threads");
+  }
+
+  function renderQuickFocusBar() {
+    const nav = document.getElementById("quickFocusBar");
     if (!nav) return;
     const unit = getUnitById(currentUnitId);
-    const activeLesson = unit ? unit.lesson : 1;
-    const l1Allowed = allUnits.some((u) => u.lesson === 1 && isUnitAllowedForUser(u.id));
-    const l2Allowed = allUnits.some((u) => u.lesson === 2 && isUnitAllowedForUser(u.id));
+    const idx = unit ? getUnitIndex(unit.id) : 0;
+    const prevUnit = idx > 0 ? allUnits[idx - 1] : null;
+    const nextUnit = idx < allUnits.length - 1 ? allUnits[idx + 1] : null;
+    const canPrev = prevUnit && isUnitAllowedForUser(prevUnit.id);
+    const canNext = nextUnit && isUnitAllowedForUser(nextUnit.id);
+    const unitThreadsOn = unit ? window.SexEdCloud.isUnitThreadsEnabled(unit.id) : false;
+    const postCount = getCurrentRealPostCount();
 
     nav.innerHTML = `
-      <button type="button" class="lesson-tab ${activeLesson === 1 ? "active" : ""} ${l1Allowed ? "" : "locked"}" onclick="switchLesson(1)">
-        <div>
-          <div class="lesson-tab-title">${l1Allowed ? "📘" : "🔒"} 第一節課｜第三章（14 單元）</div>
-          <div class="lesson-tab-sub">性教育讓家長和孩子更加親近（p.114–150）</div>
-        </div>
-        <span class="badge-pill badge-chapter">14 單元</span>
-      </button>
-      <button type="button" class="lesson-tab ${activeLesson === 2 ? "active" : ""} ${l2Allowed ? "" : "locked"}" onclick="switchLesson(2)">
-        <div>
-          <div class="lesson-tab-title">${l2Allowed ? "💖" : "🔒"} 第二節課｜第四章（21 單元）</div>
-          <div class="lesson-tab-sub">關於性，青春期女孩最想知道的問題（p.151–197）</div>
-        </div>
-        <span class="badge-pill badge-topic">21 單元</span>
-      </button>
+      <div class="unit-quick-nav">
+        <button type="button" class="unit-step-btn" title="上一單元" ${canPrev ? `onclick="selectUnit('${prevUnit.id}')"` : "disabled"}>◀</button>
+        <button type="button" class="unit-picker-btn" onclick="toggleTocDrawer()" title="點擊展開單元目錄快速切換">
+          <span class="unit-picker-label">
+            📚 ${unit ? `${escapeHtml(unit.chapterBadge)}·${escapeHtml(unit.number)} ${escapeHtml(unit.title)}` : "選擇單元"}
+          </span>
+          <span class="unit-picker-caret">${idx + 1}/${allUnits.length} ▾</span>
+        </button>
+        <button type="button" class="unit-step-btn" title="下一單元" ${canNext ? `onclick="selectUnit('${nextUnit.id}')"` : "disabled"}>▶</button>
+      </div>
+      <div class="focus-tab-group" role="tablist" aria-label="檢視模式切換">
+        <button type="button" role="tab" aria-selected="${activeViewTab === "ebook"}" class="focus-tab-btn ${activeViewTab === "ebook" ? "active" : ""}" onclick="switchViewTab('ebook')">
+          📖 電子書
+        </button>
+        <button type="button" role="tab" aria-selected="${activeViewTab === "threads"}" class="focus-tab-btn ${activeViewTab === "threads" ? "active" : ""}" onclick="switchViewTab('threads')">
+          <span class="tab-status-dot ${unitThreadsOn ? "open" : ""}" aria-hidden="true"></span>
+          💬 討論區
+          <span class="tab-count-chip">${postCount}</span>
+        </button>
+      </div>
     `;
+    applyViewVisibility();
   }
+
+  window.switchViewTab = function (tab, shouldScroll = true) {
+    activeViewTab = tab === "threads" ? "threads" : "ebook";
+    renderQuickFocusBar();
+    if (shouldScroll) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   window.switchLesson = function (lessonNum) {
     const target = allUnits.find((u) => u.lesson === lessonNum && isUnitAllowedForUser(u.id));
@@ -380,7 +430,7 @@
 
   // ==================== 渲染電子書閱讀頁 ====================
   function renderReader() {
-    renderLessonBar();
+    renderQuickFocusBar();
     updateHeaderAuthUI();
     const unit = getUnitById(currentUnitId);
     if (!unit) return;
@@ -402,11 +452,8 @@
       <div class="ebook-meta-row">
         <div class="ebook-badges">
           <span class="badge-pill badge-chapter">${escapeHtml(unit.chapterBadge)} · 單元 ${escapeHtml(unit.number)}</span>
-          <span class="badge-pill badge-page">📖 原書 ${escapeHtml(unit.pages)}</span>
+          <span class="badge-pill badge-page">原書 ${escapeHtml(unit.pages)}</span>
           <span class="badge-pill badge-topic">#${escapeHtml(unit.tag)}</span>
-          <span class="toc-threads-pill ${unitThreadsOn ? "open" : "closed"}" style="font-size:0.76rem;padding:4px 10px;">
-            ${unitThreadsOn ? "💬 本單元 Threads 討論開放中" : "🔒 本單元 Threads 討論尚未開放"}
-          </span>
         </div>
         <span style="font-size:0.8rem;font-weight:800;color:var(--ink-muted);">第 ${idx + 1} / ${allUnits.length} 單元</span>
       </div>
@@ -438,8 +485,8 @@
         <button type="button" class="btn" ${canPrev ? `onclick="selectUnit('${prevUnit.id}')"` : "disabled style='opacity:0.45;cursor:not-allowed;'"}>
           ◀ 上一單元${prevUnit ? `：${escapeHtml(prevUnit.title.slice(0, 10))}…` : ""}
         </button>
-        <button type="button" class="btn btn-primary" onclick="scrollToThreads()">
-          ${unitThreadsOn ? "💬 進入本單元 Threads 討論 ▼" : "👀 查看本單元討論區狀態 ▼"}
+        <button type="button" class="btn btn-primary" onclick="switchViewTab('threads')">
+          ${unitThreadsOn ? "💬 前往本單元 Threads 討論 →" : "💬 查看討論區狀態 →"}
         </button>
         <button type="button" class="btn" ${canNext ? `onclick="selectUnit('${nextUnit.id}')"` : "disabled style='opacity:0.45;cursor:not-allowed;'"}>
           下一單元${nextUnit ? `：${escapeHtml(nextUnit.title.slice(0, 10))}…` : ""} ▶
@@ -513,22 +560,22 @@
     panel.innerHTML = `
       <div class="threads-header">
         <div>
-          <h3 class="threads-title">🌀 班級專屬 Threads 討論｜${escapeHtml(classLabel)}（${escapeHtml(classCode)}）</h3>
-          <div style="font-size:0.82rem;color:var(--ink-muted);font-weight:600;">
-            ${isTeacher
-              ? "👑 教師模式：您可切換檢視各班討論、隨時開關本單元討論，或點選上方「各班紀錄匯出」轉成 Google Sheets / Docs。"
-              : `🔒 嚴格班級隔離：您目前僅能查看與留言【${escapeHtml(classCode)}班】同學的即時討論。點擊「🌈 認同」噴全息彩虹泡泡、「🔥 炎上」爆霓虹彩虹火焰！`}
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <button type="button" class="btn btn-sm btn-ghost" onclick="switchViewTab('ebook')">← 回電子書</button>
+            <span class="threads-class-chip">🔒 ${escapeHtml(classCode)}班專屬</span>
+            <span class="toc-threads-pill ${unitThreadsOn ? "open" : "closed"}">${unitThreadsOn ? "開放討論" : "暫時關閉"}</span>
           </div>
+          <h3 class="threads-title">💬 ${escapeHtml(unit.chapterBadge)}·${escapeHtml(unit.number)} ${escapeHtml(unit.title)}</h3>
         </div>
         ${isTeacher ? `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${unitThreadsOn ? "btn-teal" : "btn-danger"}" onclick="quickToggleCurrentUnitThreads()">
-              ${unitThreadsOn ? "💬 本單元開放中（點此關閉）" : "🔒 本單元已關閉（點此開啟）"}
+              ${unitThreadsOn ? "💬 開放中（點此關閉）" : "🔒 已關閉（點此開啟）"}
             </button>
             <select class="form-select" style="min-height:36px;width:auto;padding:4px 10px;font-size:0.82rem;" onchange="handleTeacherClassSwitch(this.value)" aria-label="切換檢視班級">
               ${(window.CLASS_OPTIONS || []).map((c) => `<option value="${c.code}" ${c.code === classCode ? "selected" : ""}>${c.code} ${c.label}</option>`).join("")}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherRecordsModal()">📊 轉換 Sheets / Docs</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherRecordsModal()">📊 匯出紀錄</button>
           </div>
         ` : ""}
       </div>
@@ -646,6 +693,7 @@
     }
     const topicId = getActiveTopicId();
     currentTopicData = await window.SexEdCloud.subscribeTopic(topicId);
+    renderQuickFocusBar();
     renderThreadsPanel();
   }
 
@@ -756,8 +804,7 @@
   };
 
   window.scrollToThreads = function () {
-    const el = document.getElementById("threadsPanel");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.switchViewTab("threads", true);
   };
 
   // ==================== 登入驗證門禁（強制先登入基本資料） ====================
@@ -868,8 +915,8 @@
         const uNum = unit ? unit.number : "";
         quickToggle.className = `btn btn-sm ${isOn ? "btn-teal" : "btn-danger"}`;
         quickToggle.textContent = isOn
-          ? `💬 單元${uNum}討論：開放中（點此關閉）`
-          : `🔒 單元${uNum}討論：已關閉（點此開啟）`;
+          ? `💬 單元${uNum}：開放`
+          : `🔒 單元${uNum}：關閉`;
       }
     }
   }
@@ -1371,7 +1418,9 @@
     buildSheetsCsv,
     buildSheetsTsv,
     buildGoogleDocsHtml,
-    triggerPostEffect
+    triggerPostEffect,
+    switchViewTab: window.switchViewTab,
+    setTocFilter: window.setTocFilter
   };
 
   // ==================== 初始化 ====================
@@ -1393,12 +1442,13 @@
       const badge = document.getElementById("cloudStatusBadge");
       if (!badge) return;
       badge.className = `cloud-badge ${st.mode === "ws" ? "" : "warn"}`;
-      badge.innerHTML = `<span class="cloud-dot"></span><span>${st.mode === "ws" ? "Cloudflare 零輪詢即時中" : escapeHtml(st.detail)}</span>`;
+      badge.innerHTML = `<span class="cloud-dot"></span><span>${st.mode === "ws" ? "即時連線" : escapeHtml(st.detail)}</span>`;
     });
 
     window.SexEdCloud.on("threads", (ev) => {
       if (ev.topicId === getActiveTopicId()) {
         currentTopicData = ev.data;
+        renderQuickFocusBar();
         renderThreadsPanel();
       }
     });

@@ -1883,3 +1883,355 @@ body.gate-locked .app-layout {
 .mobile-drawer-mask.open {
   display: block;
 }
+
+/* ==================== v12 極簡清爽版面 × 雙分頁聚焦優化 ==================== */
+.version-stamp {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.header-inner {
+  padding: 8px 14px;
+  flex-wrap: nowrap;
+}
+
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  font-size: 1.15rem;
+  border-radius: 10px;
+}
+
+.brand-title {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.toolbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.cloud-badge {
+  font-size: 0.72rem;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.view-hidden {
+  display: none !important;
+}
+
+/* 隨行極簡導覽列：單元快速切換 ＋ 電子書/討論 雙分頁 */
+.quick-focus-bar {
+  position: sticky;
+  top: 58px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: color-mix(in srgb, var(--bg-paper) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.unit-quick-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.unit-step-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.unit-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.unit-step-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+
+.unit-picker-btn {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.unit-picker-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.unit-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unit-picker-caret {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.focus-tab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.focus-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.focus-tab-btn:hover {
+  color: var(--ink);
+}
+
+.focus-tab-btn.active {
+  background: linear-gradient(135deg, #db2777, #7c3aed);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(219, 39, 119, 0.28);
+}
+
+.tab-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex-shrink: 0;
+}
+
+.tab-status-dot.open {
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+}
+
+.focus-tab-btn.active .tab-status-dot.open {
+  background: #86efac;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.tab-count-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  color: inherit;
+}
+
+.focus-tab-btn.active .tab-count-chip {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* 目錄篩選膠囊列 */
+.toc-filter-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.toc-filter-btn {
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.toc-filter-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--ink);
+}
+
+.toc-filter-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.toc-open-dot {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-top: 2px;
+}
+
+/* 閱讀區與討論區精簡間距 */
+.reader-column {
+  gap: 14px;
+}
+
+.ebook-paper {
+  padding: clamp(18px, 3vw, 34px);
+}
+
+.threads-panel {
+  padding: clamp(16px, 2.5vw, 24px);
+}
+
+.threads-class-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+}
+
+/* 緊湊型角色選擇列，節省垂直空間 */
+.role-grid {
+  gap: 8px;
+}
+
+.role-btn {
+  padding: 8px 6px;
+  gap: 4px;
+}
+
+.cute-avatar {
+  width: 68px;
+  height: 108px;
+  padding: 4px 4px 6px;
+}
+
+.cute-avatar.sm {
+  width: 54px;
+  height: 92px;
+}
+
+@media (max-width: 960px) {
+  .header-inner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .brand-title {
+    font-size: 0.94rem;
+  }
+
+  .toolbar {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .version-stamp {
+    font-size: 0.66rem;
+    padding: 2px 7px;
+  }
+
+  .quick-focus-bar {
+    top: 86px;
+    padding: 7px 8px;
+    gap: 7px;
+  }
+
+  .focus-tab-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .focus-tab-btn {
+    justify-content: center;
+    padding: 0 8px;
+  }
+
+  .role-grid {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .role-btn {
+    flex: 0 0 82px;
+  }
+}
