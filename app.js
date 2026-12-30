@@ -456,13 +456,13 @@
           </div>
           <div class="anime-launch-body">
             <div class="anime-launch-badges">
-              <span class="anime-launch-pill hot">🎬 ${escapeHtml(animeEp.epLabel)} 日版動畫劇場</span>
+              <span class="anime-launch-pill hot">🎬 ${escapeHtml(animeEp.epLabel)} 4 幕爆笑小劇場</span>
               <span class="anime-launch-pill">${escapeHtml(animeBgmLabel)}</span>
-              <span class="anime-launch-pill">台灣國語真人配音</span>
+              <span class="anime-launch-pill">滿版雙角色對戲</span>
             </div>
             <div class="anime-launch-title">${escapeHtml(animeEp.title)}</div>
-            <div class="anime-launch-desc">點擊即刻進入大電視全螢幕播放（支援空白鍵播停、←/→ 切換單元、F 全螢幕、M 靜音配樂）。</div>
-            <div class="anime-launch-cta">▶ 一鍵開播本單元動畫 →</div>
+            <div class="anime-launch-desc">💡 ${escapeHtml(animeEp.punchline || "拒絕說教！真實校園爆笑對話 × 櫻花光影滿版全螢幕播放。")}</div>
+            <div class="anime-launch-cta">▶ 一鍵滿版開演本集小劇場 →</div>
           </div>
         </a>
       `
@@ -474,13 +474,13 @@
           </div>
           <div class="anime-launch-body">
             <div class="anime-launch-badges">
-              <span class="anime-launch-pill hot">🎬 第二節課限定</span>
-              <span class="anime-launch-pill">21 單元完整收錄</span>
-              <span class="anime-launch-pill">24 段台灣國語配音</span>
+              <span class="anime-launch-pill hot">🎬 零說教小劇場</span>
+              <span class="anime-launch-pill">21 集 × 4 幕對話</span>
+              <span class="anime-launch-pill">84 句台灣國語配音</span>
             </div>
-            <div class="anime-launch-title">青春期談談性｜虛擬日版風格動畫劇場</div>
-            <div class="anime-launch-desc">第四章全部 21 單元已升級 16:9 日系高解析場景 × 多情緒鋼琴弦樂配樂 × 大電視全螢幕劇場！</div>
-            <div class="anime-launch-cta">▶ 搶先開啟第四章動畫劇場 →</div>
+            <div class="anime-launch-title">《青春期小劇場：別再裝沒事了！》</div>
+            <div class="anime-launch-desc">滿版日式浪漫光影 × 雙角色對手戲 × 爆笑台灣國中日常，大電視與平板皆零黑邊！</div>
+            <div class="anime-launch-cta">▶ 搶先開啟滿版動畫劇場 →</div>
           </div>
         </a>
       `;
