@@ -554,8 +554,10 @@
     if (!extList.length) return "";
     const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : { enabled: false, model: "gemini-4-hydrogen" };
     const aiBadgeHtml = aiCfg.enabled
-      ? `<span class="ext-ai-badge">✨ Gemini 即時在線（${escapeHtml(aiCfg.model)}）</span>`
-      : `<span class="ext-ai-badge warn">⏳ 待老師於「教師設定」啟用 Gemini API</span>`;
+      ? `<span class="ext-ai-badge">✨ 小暖老師 AI 已開放（${escapeHtml(aiCfg.model)}）</span>`
+      : (aiCfg.hasCredential
+          ? `<span class="ext-ai-badge warn">⏳ 今日待老師點一下「同意啟用 AI」即刻開放</span>`
+          : `<span class="ext-ai-badge warn">⏳ 首次使用待老師一次綁定 Gemini API</span>`);
 
     return `
       <section class="ext-topics-wrap" id="extTopicsSection" aria-label="延伸痛點話題與小暖老師解答">
@@ -1209,6 +1211,20 @@
           ? `💬 單元${uNum}：開放`
           : `🔒 單元${uNum}：關閉`;
       }
+      const quickAiBtn = document.getElementById("quickAiConsentBtn");
+      if (quickAiBtn && window.SexEdGemini) {
+        const ai = window.SexEdGemini.getEffectiveAiConfig();
+        if (!ai.hasCredential) {
+          quickAiBtn.className = "btn btn-sm";
+          quickAiBtn.textContent = "🔑 首次綁定小暖AI";
+        } else if (ai.enabled) {
+          quickAiBtn.className = "btn btn-sm btn-teal";
+          quickAiBtn.textContent = "👩‍🏫 小暖AI：今日已啟用";
+        } else {
+          quickAiBtn.className = "btn btn-sm btn-primary";
+          quickAiBtn.textContent = "✅ 點一下同意今日啟用AI";
+        }
+      }
     }
   }
 
@@ -1234,7 +1250,31 @@
     subscribeActiveTopic();
   };
 
-  // ==================== 教師管理中心（簡易各單元開關） ====================
+  // ==================== 教師管理中心（簡易各單元開關＋每日一鍵同意 AI） ====================
+  window.quickToggleDailyAiConsent = async function () {
+    if (!window.isTeacherUser() || !window.SexEdGemini) return;
+    const ai = window.SexEdGemini.getEffectiveAiConfig();
+    if (!ai.hasCredential) {
+      window.openTeacherModal();
+      setTimeout(() => document.getElementById("teacherGeminiKeyInput")?.focus(), 120);
+      showToast("🔑 首次使用請先貼入一次 Gemini API Key 並按儲存，之後永久免重打！");
+      return;
+    }
+    const today = window.SexEdGemini.getTodayDateStr();
+    const nextEnabled = !ai.enabled;
+    await window.SexEdCloud.saveCourseConfig({
+      aiConfig: {
+        enabled: nextEnabled,
+        approvedDate: nextEnabled ? today : ""
+      }
+    });
+    updateHeaderAuthUI();
+    renderReader();
+    showToast(nextEnabled
+      ? `✅ 已同意今日（${today}）開放全班向小暖老師提問（金鑰自動沿用免重輸）！`
+      : "⏸️ 已暫停小暖老師 AI 提問（金鑰已安全保留，明天按一下即可再啟用）！");
+  };
+
   window.quickToggleCurrentUnitThreads = async function () {
     if (!window.isTeacherUser()) return;
     const unit = getUnitById(currentUnitId);
@@ -1330,7 +1370,9 @@
     const keyInp = document.getElementById("teacherGeminiKeyInput");
     if (keyInp) keyInp.value = localAi.apiKey || "";
     const shareCb = document.getElementById("teacherShareKeyCheckbox");
-    if (shareCb) shareCb.checked = Boolean(cfg.aiConfig && cfg.aiConfig.shareKeyToClass);
+    if (shareCb) shareCb.checked = !(cfg.aiConfig && cfg.aiConfig.shareKeyToClass === false);
+    const dailyCb = document.getElementById("teacherDailyConsentCheckbox");
+    if (dailyCb) dailyCb.checked = !(cfg.aiConfig && cfg.aiConfig.dailyConsentMode === false);
     const proxyInp = document.getElementById("teacherGeminiProxyInput");
     if (proxyInp) proxyInp.value = localAi.proxyUrl || (cfg.aiConfig && cfg.aiConfig.proxyUrl) || "";
     updateGeminiStatusBadge();
@@ -1420,6 +1462,7 @@
     const aiModel = document.getElementById("teacherGeminiModelSelect")?.value || "gemini-4-hydrogen";
     const aiKeyInput = document.getElementById("teacherGeminiKeyInput")?.value.trim() || "";
     const shareToClass = Boolean(document.getElementById("teacherShareKeyCheckbox")?.checked);
+    const dailyConsentMode = Boolean(document.getElementById("teacherDailyConsentCheckbox")?.checked);
     const aiProxyUrl = document.getElementById("teacherGeminiProxyInput")?.value.trim() || "";
 
     if (window.SexEdGemini) {
@@ -1432,6 +1475,7 @@
 
     const curAi = (window.SexEdCloud.getCourseConfig().aiConfig) || {};
     const nextSharedKey = shareToClass ? (aiKeyInput || curAi.sharedApiKey || "") : "";
+    const today = window.SexEdGemini ? window.SexEdGemini.getTodayDateStr() : "";
 
     const res = await window.SexEdCloud.saveCourseConfig({
       startUnitId,
@@ -1439,6 +1483,8 @@
       threadsLockMode,
       aiConfig: {
         enabled: true,
+        dailyConsentMode,
+        approvedDate: today,
         model: aiModel,
         proxyUrl: aiProxyUrl,
         sharedApiKey: nextSharedKey,

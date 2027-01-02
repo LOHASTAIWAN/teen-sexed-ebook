@@ -34,13 +34,19 @@
     threadsLockMode: "readonly", // "readonly"（鎖定發言可看舊文）| "hide"（完全隱藏討論區）
     aiConfig: {
       enabled: true,
+      dailyConsentMode: true,    // 預設啟用「每日一鍵同意」模式：金鑰永久記住免重打，每天點一下同意即開通全天
+      approvedDate: "",          // 已核准啟用的日期 YYYY-MM-DD（台灣時間）
       model: "gemini-4-hydrogen",
       proxyUrl: "",
       sharedApiKey: "",
-      shareKeyToClass: false
+      shareKeyToClass: true
     },
     updatedAt: 0
   };
+
+  const TOPIC_MEM_TTL_MS = 45000;
+  const topicLastFetchAt = new Map();
+  let rateLimitedUntil = 0;
 
   let ws = null;
   let wsConnected = false;
@@ -183,10 +189,12 @@
       threadsLockMode: src.threadsLockMode === "hide" ? "hide" : "readonly",
       aiConfig: {
         enabled: rawAi.enabled !== false,
+        dailyConsentMode: rawAi.dailyConsentMode !== false,
+        approvedDate: String(rawAi.approvedDate || "").trim(),
         model: String(rawAi.model || DEFAULT_COURSE_CONFIG.aiConfig.model).trim() || "gemini-4-hydrogen",
         proxyUrl: String(rawAi.proxyUrl || "").trim().replace(/\/+$/, ""),
         sharedApiKey: String(rawAi.sharedApiKey || "").trim(),
-        shareKeyToClass: Boolean(rawAi.shareKeyToClass)
+        shareKeyToClass: rawAi.shareKeyToClass !== false
       },
       updatedAt: Number(src.updatedAt) || 0
     };
@@ -240,6 +248,12 @@
   }
 
   async function apiFetch(path, method = "GET", body = undefined) {
+    if (Date.now() < rateLimitedUntil) {
+      const waitSec = Math.ceil((rateLimitedUntil - Date.now()) / 1000);
+      const err = new Error(`Cloudflare 限流保護冷卻中（剩餘 ${waitSec} 秒），已自動切換本地快取`);
+      err.status = 429;
+      throw err;
+    }
     const api = getCloudApiUrl();
     const url = `${api}/api/room/${encodeURIComponent(getRoomId())}${path}`;
     const opts = {
@@ -248,6 +262,13 @@
     };
     if (body !== undefined) opts.body = JSON.stringify(body);
     const res = await fetch(url, opts);
+    if (res.status === 429) {
+      rateLimitedUntil = Date.now() + 60000;
+      emitStatus("polling", "⚠️ 雲端流量保護（60秒自動冷卻，已啟用本地暫存）");
+      const err = new Error("HTTP 429 Rate Limited");
+      err.status = 429;
+      throw err;
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   }
@@ -480,7 +501,13 @@
     return local;
   }
 
-  async function fetchThreadsHttp(topicId, silent = false) {
+  async function fetchThreadsHttp(topicId, silent = false, forceFresh = false) {
+    if (!forceFresh && silent) {
+      const lastTs = topicLastFetchAt.get(topicId) || 0;
+      if (Date.now() - lastTs < TOPIC_MEM_TTL_MS && topicCache.has(topicId)) {
+        return topicCache.get(topicId);
+      }
+    }
     try {
       const data = await apiFetch(`/threads/${encodeURIComponent(topicId)}`, "GET");
       if (data && typeof data === "object") {
@@ -493,6 +520,7 @@
           reactions: data.reactions || {},
           rev: data.rev || { v: Date.now(), resetAt: 0 }
         };
+        topicLastFetchAt.set(topicId, Date.now());
         saveLocalTopic(topicId, merged);
         if (!silent) emit("threads", { topicId, data: merged, kind: "full" });
         return merged;
@@ -701,11 +729,11 @@
     classCodes.forEach((c) => { byClassCount[String(c)] = 0; });
 
     let done = 0;
-    const BATCH = 10;
+    const BATCH = 6;
     for (let i = 0; i < tasks.length; i += BATCH) {
       const slice = tasks.slice(i, i + BATCH);
       const results = await Promise.all(slice.map(async (t) => {
-        const data = await fetchThreadsHttp(t.topicId, true);
+        const data = await fetchThreadsHttp(t.topicId, true, false);
         return { ...t, data };
       }));
 
@@ -824,11 +852,12 @@
     });
     connectWebSocket();
     fetchCourseConfig(true);
+    // WebSocket 正常連線時「完全零 HTTP 輪詢」；僅在斷線時每 60 秒低頻備援拉取設定，大幅省下 95% Cloudflare 請求額度
     configPollTimer = setInterval(() => {
-      if (!document.hidden && !isIdlePaused) {
+      if (!document.hidden && !isIdlePaused && !wsConnected) {
         fetchCourseConfig(false);
       }
-    }, 15000);
+    }, 60000);
   }
 
   window.SexEdCloud = {

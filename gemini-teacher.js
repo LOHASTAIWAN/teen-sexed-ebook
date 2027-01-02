@@ -60,6 +60,15 @@
     } catch (_) {}
   }
 
+  function getTodayDateStr() {
+    try {
+      const d = new Date(Date.now() + 8 * 3600 * 1000);
+      return d.toISOString().slice(0, 10);
+    } catch (_) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+
   function getEffectiveAiConfig() {
     const local = getLocalConfig();
     const courseCfg = window.SexEdCloud && window.SexEdCloud.getCourseConfig
@@ -68,18 +77,30 @@
     const remote = (courseCfg && courseCfg.aiConfig) || {};
 
     const proxyUrl = local.proxyUrl || (remote.proxyUrl || "").trim();
-    const apiKey = local.apiKey || (remote.shareKeyToClass ? (remote.sharedApiKey || "").trim() : "");
+    const apiKey = local.apiKey || (remote.shareKeyToClass !== false ? (remote.sharedApiKey || "").trim() : "");
     const model = (remote.model || local.model || DEFAULT_MODEL).trim();
-    const enabled = remote.enabled !== false && Boolean(proxyUrl || apiKey);
+    const hasCredential = Boolean(proxyUrl || apiKey);
+    const dailyConsentMode = remote.dailyConsentMode !== false;
+    const today = getTodayDateStr();
+    const approvedToday = Boolean(remote.approvedDate && remote.approvedDate === today);
+
+    // 若啟用「每日一鍵同意」模式：需老師今天點過一次同意才開通學生提問（金鑰永久保存，絕不需重貼！）
+    const consented = !dailyConsentMode || approvedToday;
+    const enabled = remote.enabled !== false && hasCredential && consented;
 
     return {
       enabled,
+      hasCredential,
+      dailyConsentMode,
+      approvedDate: remote.approvedDate || "",
+      approvedToday,
+      today,
       model,
       proxyUrl,
       apiKey,
       hasLocalKey: Boolean(local.apiKey),
-      hasRemoteSharedKey: Boolean(remote.shareKeyToClass && remote.sharedApiKey),
-      shareKeyToClass: Boolean(remote.shareKeyToClass),
+      hasRemoteSharedKey: Boolean(remote.shareKeyToClass !== false && remote.sharedApiKey),
+      shareKeyToClass: remote.shareKeyToClass !== false,
       mode: proxyUrl ? "proxy" : (apiKey ? "direct" : "unconfigured")
     };
   }
@@ -199,8 +220,13 @@
 
     const cfg = overrideConfig || getEffectiveAiConfig();
     if (!cfg.proxyUrl && !cfg.apiKey) {
-      const err = new Error("尚未設定 Gemini API 金鑰。請通知指導老師於「⚙️ 教師設定 → AI 小暖老師設定」輸入 Gemini API Key 或代理網址！");
+      const err = new Error("小暖老師尚未綁定 Gemini API 金鑰。請老師點選上方「👩‍🏫 小暖老師AI」一次貼上設定，之後永久免重打！");
       err.code = "NO_API_KEY";
+      throw err;
+    }
+    if (!overrideConfig && !cfg.enabled) {
+      const err = new Error("今日尚未開放小暖老師即時提問喔！請通知老師點擊上方「👩‍🏫 同意今日啟用AI」一鍵開通！");
+      err.code = "NOT_CONSENTED_TODAY";
       throw err;
     }
 
@@ -297,6 +323,7 @@
     TEACHER_SYSTEM_INSTRUCTION,
     getLocalConfig,
     saveLocalConfig,
+    getTodayDateStr,
     getEffectiveAiConfig,
     extractInteractionText,
     askTeacher,

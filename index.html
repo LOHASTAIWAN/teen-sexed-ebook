@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20270102-v14" />
+  <link rel="stylesheet" href="styles.css?v=20270102-v14.1" />
 </head>
 <body class="gate-locked">
 
@@ -31,7 +31,8 @@
         <!-- 教師專用快捷區 -->
         <span id="teacherQuickControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm btn-danger" id="quickThreadsToggleBtn" onclick="quickToggleCurrentUnitThreads()">🔒 本單元：關閉</button>
-          <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 匯出</button>
+          <button type="button" class="btn btn-sm" id="quickAiConsentBtn" onclick="quickToggleDailyAiConsent()" title="金鑰永久記住免重打，點一下即同意開通今日全班小暖老師 AI 提問">👩‍🏫 同意今日啟用AI</button>
+          <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 紀錄／匯出</button>
           <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 設定</button>
         </span>
 
@@ -41,7 +42,7 @@
         <span id="userStatusPill" class="user-pill" style="display:none;"></span>
         <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">登出</button>
 
-        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v13.1 | 2026-12-30 20:52</span>
+        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v14.1 | 2027-01-02</span>
       </div>
     </div>
     <div class="reading-progress-track">
@@ -227,9 +228,15 @@
             <input type="password" id="teacherGeminiKeyInput" class="form-input" placeholder="貼上您的 Gemini API Key（僅存本機或本教室同步，學生介面不可見）..." autocomplete="off" />
           </div>
           <div class="form-field full" style="display:flex;align-items:center;gap:8px;background:var(--bg-card);padding:10px 12px;border-radius:10px;border:1px solid var(--border);">
-            <input type="checkbox" id="teacherShareKeyCheckbox" style="width:18px;height:18px;cursor:pointer;" />
+            <input type="checkbox" id="teacherShareKeyCheckbox" style="width:18px;height:18px;cursor:pointer;" checked />
             <label for="teacherShareKeyCheckbox" style="margin:0;cursor:pointer;font-size:0.82rem;">
-              同步開放給「本教室九年級學生平板」直接向小暖老師提問（課後可隨時按下方一鍵清除雲端金鑰）
+              永久記住並同步給本教室學生平板（只需貼一次，以後免重打！學生端完全看不到金鑰明碼）
+            </label>
+          </div>
+          <div class="form-field full" style="display:flex;align-items:center;gap:8px;background:var(--bg-card);padding:10px 12px;border-radius:10px;border:1px solid var(--border);">
+            <input type="checkbox" id="teacherDailyConsentCheckbox" style="width:18px;height:18px;cursor:pointer;" checked />
+            <label for="teacherDailyConsentCheckbox" style="margin:0;cursor:pointer;font-size:0.82rem;">
+              開啟「每日一鍵同意」防呆保護（每天上課只需點頂部「同意今日啟用AI」1 下，免重輸金鑰；不勾選則每天自動常開）
             </label>
           </div>
           <div class="form-field full">
@@ -285,10 +292,10 @@
           <div class="form-field">
             <label for="exportUnitScopeSelect">2. 課程／單元範圍</label>
             <select id="exportUnitScopeSelect" class="form-select" onchange="handleExportUnitScopeChange()">
-              <option value="all">全書全部（35 單元）</option>
+              <option value="current">僅目前閱讀單元（極速省流量・推薦）</option>
               <option value="lesson1">第一節課全部（第三章 14 單元）</option>
               <option value="lesson2">第二節課全部（第四章 21 單元）</option>
-              <option value="current">僅目前閱讀單元</option>
+              <option value="all">全書全部（35 單元）</option>
             </select>
           </div>
           <div class="form-field">
@@ -342,17 +349,17 @@
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20270102-v14"></script>
-  <script src="sync-config.js?v=20270102-v14"></script>
-  <script src="cloud-sync.js?v=20270102-v14"></script>
-  <script src="data-ch3.js?v=20270102-v14"></script>
-  <script src="data-ch4a.js?v=20270102-v14"></script>
-  <script src="data-ch4b.js?v=20270102-v14"></script>
-  <script src="data-ext-ch3.js?v=20270102-v14"></script>
-  <script src="data-ext-ch4a.js?v=20270102-v14"></script>
-  <script src="data-ext-ch4b.js?v=20270102-v14"></script>
-  <script src="gemini-teacher.js?v=20270102-v14"></script>
-  <script src="app.js?v=20270102-v14"></script>
+  <script src="students-auth.js?v=20270102-v14.1"></script>
+  <script src="sync-config.js?v=20270102-v14.1"></script>
+  <script src="cloud-sync.js?v=20270102-v14.1"></script>
+  <script src="data-ch3.js?v=20270102-v14.1"></script>
+  <script src="data-ch4a.js?v=20270102-v14.1"></script>
+  <script src="data-ch4b.js?v=20270102-v14.1"></script>
+  <script src="data-ext-ch3.js?v=20270102-v14.1"></script>
+  <script src="data-ext-ch4a.js?v=20270102-v14.1"></script>
+  <script src="data-ext-ch4b.js?v=20270102-v14.1"></script>
+  <script src="gemini-teacher.js?v=20270102-v14.1"></script>
+  <script src="app.js?v=20270102-v14.1"></script>
   <script src="https://lohastaiwan.github.io/hub-return.js" defer></script>
 </body>
 </html>
