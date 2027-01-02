@@ -36,7 +36,7 @@
       enabled: true,
       dailyConsentMode: true,    // 預設啟用「每日一鍵同意」模式：金鑰永久記住免重打，每天點一下同意即開通全天
       approvedDate: "",          // 已核准啟用的日期 YYYY-MM-DD（台灣時間）
-      model: "gemini-4-hydrogen",
+      model: "gemini-3.5-flash-lite",
       proxyUrl: "",
       sharedApiKey: "",
       shareKeyToClass: true
@@ -191,7 +191,7 @@
         enabled: rawAi.enabled !== false,
         dailyConsentMode: rawAi.dailyConsentMode !== false,
         approvedDate: String(rawAi.approvedDate || "").trim(),
-        model: String(rawAi.model || DEFAULT_COURSE_CONFIG.aiConfig.model).trim() || "gemini-4-hydrogen",
+        model: String(rawAi.model || DEFAULT_COURSE_CONFIG.aiConfig.model).trim() || "gemini-3.5-flash-lite",
         proxyUrl: String(rawAi.proxyUrl || "").trim().replace(/\/+$/, ""),
         sharedApiKey: String(rawAi.sharedApiKey || "").trim(),
         shareKeyToClass: rawAi.shareKeyToClass !== false

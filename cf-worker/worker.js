@@ -438,9 +438,10 @@ export default {
           `【同學提問】${question}`
         ].filter(Boolean).join("\n");
 
-        const candidates = [...new Set([String(body.model || "gemini-4-hydrogen"), "gemini-4-hydrogen", "gemini-3.8-flash"])];
+        const candidates = [...new Set([String(body.model || "gemini-3.5-flash-lite"), "gemini-3.5-flash-lite", "gemini-3.6-flash"])];
         let lastErr = "Gemini 呼叫失敗";
         for (const model of candidates) {
+          const thinkLv = (model.includes("3.5-flash") || model.includes("3.1-flash") || model.includes("3.6-flash")) ? "minimal" : "low";
           const gRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
             method: "POST",
             headers: {
@@ -453,7 +454,7 @@ export default {
               system_instruction: sys,
               input: prompt,
               store: false,
-              generation_config: { max_output_tokens: 480, thinking_level: "low" }
+              generation_config: { max_output_tokens: 2048, thinking_level: thinkLv }
             })
           });
           const gData = await gRes.json().catch(() => ({}));

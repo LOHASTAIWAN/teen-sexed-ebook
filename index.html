@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20270102-v14.1" />
+  <link rel="stylesheet" href="styles.css?v=20270102-v14.2" />
 </head>
 <body class="gate-locked">
 
@@ -42,7 +42,7 @@
         <span id="userStatusPill" class="user-pill" style="display:none;"></span>
         <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">登出</button>
 
-        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v14.1 | 2027-01-02</span>
+        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v14.2 | 2027-01-02</span>
       </div>
     </div>
     <div class="reading-progress-track">
@@ -224,8 +224,8 @@
             <select id="teacherGeminiModelSelect" class="form-select"></select>
           </div>
           <div class="form-field full">
-            <label for="teacherGeminiKeyInput">您的 Gemini API Key（AIza...，留空代表不更動或僅用代理）</label>
-            <input type="password" id="teacherGeminiKeyInput" class="form-input" placeholder="貼上您的 Gemini API Key（僅存本機或本教室同步，學生介面不可見）..." autocomplete="off" />
+            <label for="teacherGeminiKeyInput">您的 Gemini API Key（支援 AQ... 授權金鑰或 AIza...，留空代表維持現有已綁定金鑰）</label>
+            <input type="password" id="teacherGeminiKeyInput" class="form-input" placeholder="已綁定後免重複輸入（支援 AQ... / AIza...）..." autocomplete="off" />
           </div>
           <div class="form-field full" style="display:flex;align-items:center;gap:8px;background:var(--bg-card);padding:10px 12px;border-radius:10px;border:1px solid var(--border);">
             <input type="checkbox" id="teacherShareKeyCheckbox" style="width:18px;height:18px;cursor:pointer;" checked />
@@ -349,17 +349,17 @@
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20270102-v14.1"></script>
-  <script src="sync-config.js?v=20270102-v14.1"></script>
-  <script src="cloud-sync.js?v=20270102-v14.1"></script>
-  <script src="data-ch3.js?v=20270102-v14.1"></script>
-  <script src="data-ch4a.js?v=20270102-v14.1"></script>
-  <script src="data-ch4b.js?v=20270102-v14.1"></script>
-  <script src="data-ext-ch3.js?v=20270102-v14.1"></script>
-  <script src="data-ext-ch4a.js?v=20270102-v14.1"></script>
-  <script src="data-ext-ch4b.js?v=20270102-v14.1"></script>
-  <script src="gemini-teacher.js?v=20270102-v14.1"></script>
-  <script src="app.js?v=20270102-v14.1"></script>
+  <script src="students-auth.js?v=20270102-v14.2"></script>
+  <script src="sync-config.js?v=20270102-v14.2"></script>
+  <script src="cloud-sync.js?v=20270102-v14.2"></script>
+  <script src="data-ch3.js?v=20270102-v14.2"></script>
+  <script src="data-ch4a.js?v=20270102-v14.2"></script>
+  <script src="data-ch4b.js?v=20270102-v14.2"></script>
+  <script src="data-ext-ch3.js?v=20270102-v14.2"></script>
+  <script src="data-ext-ch4a.js?v=20270102-v14.2"></script>
+  <script src="data-ext-ch4b.js?v=20270102-v14.2"></script>
+  <script src="gemini-teacher.js?v=20270102-v14.2"></script>
+  <script src="app.js?v=20270102-v14.2"></script>
   <script src="https://lohastaiwan.github.io/hub-return.js" defer></script>
 </body>
 </html>

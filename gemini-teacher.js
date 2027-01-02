@@ -13,14 +13,22 @@
   const LOCAL_PROXY_STORAGE = "sexed_teacher_gemini_proxy_local_v1";
 
   const MODEL_OPTIONS = [
-    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen（Gemini 4 高速款・官方推薦）" },
-    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash（Flash 最新世代・高速省額度）" },
-    { id: "gemini-4-argon", label: "Gemini 4 Argon（Gemini 4 精準推理款）" },
-    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite（極速輕量省費款）" },
-    { id: "gemini-4-flash", label: "gemini-4-flash（自訂別名・若未開通自動改走 Gemini 4 Hydrogen）" }
+    { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite（實測 1～3 秒秒回・課堂極速推薦）" },
+    { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash（均衡高效款）" },
+    { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash（深度推理 Flash）" },
+    { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen（Gemini 4 深度推理・回應較久約 60 秒）" },
+    { id: "gemini-4-argon", label: "Gemini 4 Argon（Gemini 4 精準推理款）" }
   ];
 
-  const DEFAULT_MODEL = "gemini-4-hydrogen";
+  const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+
+  function getOptimalThinkingLevel(model) {
+    const m = String(model || "").toLowerCase();
+    if (m.includes("3.5-flash") || m.includes("3.1-flash") || m.includes("3.6-flash")) {
+      return "minimal";
+    }
+    return "low";
+  }
 
   const TEACHER_SYSTEM_INSTRUCTION = [
     "你是「小暖老師」，全校國中生最信任、最受歡迎、幽默風趣又專業的台灣性教育女老師。",
@@ -144,35 +152,45 @@
 
   async function callGeminiInteractionsDirect({ apiKey, model, promptText }) {
     const url = "https://generativelanguage.googleapis.com/v1beta/interactions";
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-        "Api-Revision": "2026-05-20"
-      },
-      body: JSON.stringify({
-        model,
-        system_instruction: TEACHER_SYSTEM_INSTRUCTION,
-        input: promptText,
-        store: false,
-        generation_config: {
-          max_output_tokens: 480,
-          thinking_level: "low"
-        }
-      })
-    });
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutMs = String(model).includes("flash-lite") ? 20000 : 35000;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+          "Api-Revision": "2026-05-20"
+        },
+        body: JSON.stringify({
+          model,
+          system_instruction: TEACHER_SYSTEM_INSTRUCTION,
+          input: promptText,
+          store: false,
+          generation_config: {
+            max_output_tokens: 2048,
+            thinking_level: getOptimalThinkingLevel(model)
+          }
+        }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const msg = (data && data.error && (data.error.message || data.error.status)) || `HTTP ${res.status}`;
-      const err = new Error(msg);
-      err.status = res.status;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (data && data.error && (data.error.message || data.error.status)) || `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+      const text = extractInteractionText(data);
+      if (!text) throw new Error("Gemini 回傳空白內容");
+      return { text, modelUsed: model, apiUsed: "interactions" };
+    } catch (err) {
+      if (timer) clearTimeout(timer);
       throw err;
     }
-    const text = extractInteractionText(data);
-    if (!text) throw new Error("Gemini 回傳空白內容");
-    return { text, modelUsed: model, apiUsed: "interactions" };
   }
 
   async function callGeminiGenerateContentFallback({ apiKey, model, promptText }) {
@@ -186,7 +204,7 @@
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: TEACHER_SYSTEM_INSTRUCTION }] },
         contents: [{ role: "user", parts: [{ text: promptText }] }],
-        generationConfig: { maxOutputTokens: 480 }
+        generationConfig: { maxOutputTokens: 2048 }
       })
     });
 
@@ -262,9 +280,9 @@
       };
     }
 
-    // 模式 2：直連 Gemini Interactions API（支援自動備援鏈：使用者指定 → gemini-4-hydrogen → gemini-3.8-flash）
+    // 模式 2：直連 Gemini Interactions API（支援自動備援鏈：使用者指定 → gemini-3.5-flash-lite → gemini-3.6-flash）
     const primary = (cfg.model || DEFAULT_MODEL).trim();
-    const candidates = [...new Set([primary, "gemini-4-hydrogen", "gemini-3.8-flash"])];
+    const candidates = [...new Set([primary, "gemini-3.5-flash-lite", "gemini-3.6-flash"])];
     let lastErr = null;
 
     for (const model of candidates) {
