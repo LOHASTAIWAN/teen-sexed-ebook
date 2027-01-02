@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261230-v13.1" />
+  <link rel="stylesheet" href="styles.css?v=20270102-v14" />
 </head>
 <body class="gate-locked">
 
@@ -212,6 +212,40 @@
         </div>
       </div>
 
+      <div class="teacher-setting-block">
+        <h4>👩‍🏫 4. AI 性教育女老師（小暖老師）Gemini API 設定</h4>
+        <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:10px;line-height:1.55;">
+          學生可在每單元的兩個延伸話題即時向「小暖老師」提問。系統優先使用 <b>Gemini 4 高速模型（gemini-4-hydrogen）</b>（若金鑰層級未開通則自動備援 <code>gemini-3.8-flash</code>），金鑰<b>絕不寫入 GitHub 公開程式碼</b>。
+        </div>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="teacherGeminiModelSelect">Gemini 模型選擇</label>
+            <select id="teacherGeminiModelSelect" class="form-select"></select>
+          </div>
+          <div class="form-field full">
+            <label for="teacherGeminiKeyInput">您的 Gemini API Key（AIza...，留空代表不更動或僅用代理）</label>
+            <input type="password" id="teacherGeminiKeyInput" class="form-input" placeholder="貼上您的 Gemini API Key（僅存本機或本教室同步，學生介面不可見）..." autocomplete="off" />
+          </div>
+          <div class="form-field full" style="display:flex;align-items:center;gap:8px;background:var(--bg-card);padding:10px 12px;border-radius:10px;border:1px solid var(--border);">
+            <input type="checkbox" id="teacherShareKeyCheckbox" style="width:18px;height:18px;cursor:pointer;" />
+            <label for="teacherShareKeyCheckbox" style="margin:0;cursor:pointer;font-size:0.82rem;">
+              同步開放給「本教室九年級學生平板」直接向小暖老師提問（課後可隨時按下方一鍵清除雲端金鑰）
+            </label>
+          </div>
+          <div class="form-field full">
+            <label for="teacherGeminiProxyInput">（選填・進階）自架 Cloudflare Worker 代理網址（設定後可完全免填前端金鑰）</label>
+            <input type="url" id="teacherGeminiProxyInput" class="form-input" placeholder="例如：https://your-worker.workers.dev/api/ask-teacher" />
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span id="teacherGeminiStatusBadge" style="font-size:0.78rem;font-weight:800;color:var(--indigo);">尚未設定金鑰</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-teal" onclick="testGeminiTeacherBtn()">🧪 測試小暖老師 Gemini 連線</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="clearSharedGeminiKeyBtn()">🗑️ 清除雲端金鑰</button>
+          </div>
+        </div>
+      </div>
+
       <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
         <button type="button" class="btn" onclick="closeTeacherModal()">取消</button>
         <button type="button" class="btn btn-primary" onclick="saveTeacherSettings()">💾 儲存並同步至全班平板</button>
@@ -219,42 +253,75 @@
     </div>
   </div>
 
-  <!-- 教師專屬：所有班級即時留言紀錄彙整與 Google Sheets / Google Docs 轉換中心 -->
+  <!-- 教師專屬：各班討論紀錄瀏覽、各單元討論狀態／次數統計、角色篩選與 Sheets / Docs 匯出中心 -->
   <div class="modal-backdrop" id="teacherRecordsModal" onclick="if(event.target===this) closeTeacherRecordsModal()">
     <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="teacherRecordsTitle">
       <div class="modal-head">
         <div>
-          <h3 id="teacherRecordsTitle">📊 教師專屬：各班留言紀錄中心（轉換 Google Sheets / Google Docs）</h3>
+          <h3 id="teacherRecordsTitle">📊 教師專屬：各班討論紀錄總覽 × 單元狀態次數 × 角色篩選中心</h3>
           <div style="font-size:0.79rem;color:var(--ink-muted);font-weight:600;margin-top:2px;">
-            即時彙整九年級各班（301–312）雲端留言與彩虹認同／炎上統計，此功能僅限指導老師使用。
+            即時瀏覽九年級各班（301–312）留言紀錄、各單元開關狀態與發言次數、依扮演角色篩選，並一鍵匯出 Google Sheets / Docs。
           </div>
         </div>
         <button type="button" class="btn btn-sm" onclick="closeTeacherRecordsModal()">關閉 ✕</button>
       </div>
 
-      <div class="teacher-setting-block">
-        <div class="form-grid" style="margin-bottom:8px;">
+      <!-- 三大分頁切換 -->
+      <div class="records-tabs" role="tablist" aria-label="教師紀錄視圖切換">
+        <button type="button" class="records-tab-btn active" data-rtab="records" onclick="switchTeacherRecordsTab('records')">📋 各班學生討論紀錄（可篩選角色）</button>
+        <button type="button" class="records-tab-btn" data-rtab="units" onclick="switchTeacherRecordsTab('units')">📚 各單元狀態與次數總覽（35單元）</button>
+        <button type="button" class="records-tab-btn" data-rtab="aiqa" onclick="switchTeacherRecordsTab('aiqa')">👩‍🏫 延伸話題 AI 提問紀錄</button>
+      </div>
+
+      <div class="teacher-setting-block" style="margin-bottom:12px;">
+        <div class="records-filter-grid">
           <div class="form-field">
-            <label for="exportClassScopeSelect">班級範圍</label>
+            <label for="exportClassScopeSelect">1. 班級篩選</label>
             <select id="exportClassScopeSelect" class="form-select" onchange="refreshTeacherRecordsCenter()">
               <option value="all">全部九年級班級（301–312 共 12 班）</option>
               <option value="current">僅目前檢視班級</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="exportUnitScopeSelect">單元範圍</label>
-            <select id="exportUnitScopeSelect" class="form-select" onchange="refreshTeacherRecordsCenter()">
-              <option value="current">僅目前閱讀單元</option>
+            <label for="exportUnitScopeSelect">2. 課程／單元範圍</label>
+            <select id="exportUnitScopeSelect" class="form-select" onchange="handleExportUnitScopeChange()">
+              <option value="all">全書全部（35 單元）</option>
               <option value="lesson1">第一節課全部（第三章 14 單元）</option>
               <option value="lesson2">第二節課全部（第四章 21 單元）</option>
-              <option value="all">全書全部（35 單元）</option>
+              <option value="current">僅目前閱讀單元</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="recordsUnitFilterSelect">3. 指定單一單元（本機即時篩）</label>
+            <select id="recordsUnitFilterSelect" class="form-select" onchange="applyTeacherRecordsFilters()">
+              <option value="all">全部已載入單元</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="recordsStatusFilterSelect">4. 討論開關狀態</label>
+            <select id="recordsStatusFilterSelect" class="form-select" onchange="applyTeacherRecordsFilters()">
+              <option value="all">全部狀態（開放＋關閉）</option>
+              <option value="open">💬 僅看開放中單元</option>
+              <option value="closed">🔒 僅看已關閉單元</option>
             </select>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+
+        <!-- 角色篩選晶片 ＋ 關鍵字搜尋 -->
+        <div class="role-filter-row">
+          <div class="role-filter-bar" id="teacherRoleFilterBar" role="group" aria-label="篩選扮演角色"></div>
+          <input type="search" id="recordsSearchInput" class="form-input" style="min-height:36px;max-width:240px;font-size:0.82rem;" placeholder="🔍 搜學生姓名、座號或留言..." oninput="applyTeacherRecordsFilters()" />
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px;">
           <span id="exportStatusLabel" style="font-size:0.82rem;font-weight:800;color:var(--indigo);">準備載入即時紀錄...</span>
           <button type="button" class="btn btn-sm" onclick="refreshTeacherRecordsCenter()">🔄 重新抓取最新雲端紀錄</button>
         </div>
+
+        <!-- 即時 KPI 指標卡 -->
+        <div class="records-kpi-grid" id="recordsKpiGrid"></div>
+
+        <!-- 各班次數快篩網格（點擊班級卡即可秒篩該班） -->
         <div class="export-class-grid" id="exportClassStatsGrid"></div>
       </div>
 
@@ -275,13 +342,17 @@
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20261230-v13.1"></script>
-  <script src="sync-config.js?v=20261230-v13.1"></script>
-  <script src="cloud-sync.js?v=20261230-v13.1"></script>
-  <script src="data-ch3.js?v=20261230-v13.1"></script>
-  <script src="data-ch4a.js?v=20261230-v13.1"></script>
-  <script src="data-ch4b.js?v=20261230-v13.1"></script>
-  <script src="app.js?v=20261230-v13.1"></script>
+  <script src="students-auth.js?v=20270102-v14"></script>
+  <script src="sync-config.js?v=20270102-v14"></script>
+  <script src="cloud-sync.js?v=20270102-v14"></script>
+  <script src="data-ch3.js?v=20270102-v14"></script>
+  <script src="data-ch4a.js?v=20270102-v14"></script>
+  <script src="data-ch4b.js?v=20270102-v14"></script>
+  <script src="data-ext-ch3.js?v=20270102-v14"></script>
+  <script src="data-ext-ch4a.js?v=20270102-v14"></script>
+  <script src="data-ext-ch4b.js?v=20270102-v14"></script>
+  <script src="gemini-teacher.js?v=20270102-v14"></script>
+  <script src="app.js?v=20270102-v14"></script>
   <script src="https://lohastaiwan.github.io/hub-return.js" defer></script>
 </body>
 </html>

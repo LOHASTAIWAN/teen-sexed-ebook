@@ -83,7 +83,56 @@
   let tocSearchText = "";
   let currentTopicData = { posts: {}, reactions: {}, rev: { v: 0 } };
   let lastSubmitAt = 0;
+  let lastExtAskAt = 0;
+  let extQaCache = {};
   let lastExportBundle = { records: [], byClassCount: {}, fetchedAt: 0 };
+  let lastExtQaBundle = { records: [], fetchedAt: 0 };
+  let lastLoadedUnitIds = [];
+  let lastLoadedClassCodes = [];
+  let recordsTab = "records"; // "records" | "units" | "aiqa"
+  let recordsSelectedClass = "all";
+  let recordsRoleFilter = "all";
+
+  function getOwnGenderRoleId(user) {
+    if (!user || user.isTeacher) return null;
+    if (user.gender === "男") return "boy";
+    if (user.gender === "女") return "girl";
+    return null;
+  }
+
+  function hasStudentPostedOwnGender(user, realPosts) {
+    const ownRole = getOwnGenderRoleId(user);
+    if (!ownRole) return true;
+    const myKey = `${user.classCode}_${user.seat}_${user.studentId}`;
+    return (realPosts || []).some((p) => {
+      if (!p || p.isSeed || p.isTeacher) return false;
+      const sameAuthor = p.authorKey === myKey
+        || (String(p.classCode) === String(user.classCode) && String(p.seat) === String(user.seat) && String(p.name) === String(user.name));
+      return sameAuthor && p.roleId === ownRole;
+    });
+  }
+
+  function getRoleLockState(user, realPosts) {
+    const ownRoleId = getOwnGenderRoleId(user);
+    if (!ownRoleId) return { locked: false, ownRoleId: null, ownRoleMeta: null };
+    const posted = hasStudentPostedOwnGender(user, realPosts);
+    return {
+      locked: !posted,
+      ownRoleId,
+      ownRoleMeta: getRoleMeta(ownRoleId)
+    };
+  }
+
+  function getCurrentUnitRealPosts() {
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    const isTeacher = window.isTeacherUser && window.isTeacherUser();
+    const postsMap = (currentTopicData && currentTopicData.posts) || {};
+    return Object.values(postsMap).filter((p) => {
+      if (!p || typeof p !== "object") return false;
+      if (!user || isTeacher) return true;
+      return !p.classCode || String(p.classCode) === String(user.classCode) || Boolean(p.isTeacher);
+    });
+  }
 
   function getUnitIndex(unitId) {
     return allUnits.findIndex((u) => u.id === unitId);
@@ -481,6 +530,8 @@
 
       ${unit.dialogueTip ? `<div class="dialogue-tip-box">${escapeHtml(unit.dialogueTip)}</div>` : ""}
 
+      ${renderExtensionTopicsHtml(unit)}
+
       <div class="ebook-pager">
         <button type="button" class="btn" ${canPrev ? `onclick="selectUnit('${prevUnit.id}')"` : "disabled style='opacity:0.45;cursor:not-allowed;'"}>
           ◀ 上一單元${prevUnit ? `：${escapeHtml(prevUnit.title.slice(0, 10))}…` : ""}
@@ -493,7 +544,208 @@
         </button>
       </div>
     `;
+
+    loadUnitExtQaFeeds(unit.id);
   }
+
+  // ==================== 延伸話題劇場 × 小暖老師統一回答 × Gemini 4 即時提問 ====================
+  function renderExtensionTopicsHtml(unit) {
+    const extList = (window.SEXED_EXT_MAP && window.SEXED_EXT_MAP[unit.id]) || [];
+    if (!extList.length) return "";
+    const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : { enabled: false, model: "gemini-4-hydrogen" };
+    const aiBadgeHtml = aiCfg.enabled
+      ? `<span class="ext-ai-badge">✨ Gemini 即時在線（${escapeHtml(aiCfg.model)}）</span>`
+      : `<span class="ext-ai-badge warn">⏳ 待老師於「教師設定」啟用 Gemini API</span>`;
+
+    return `
+      <section class="ext-topics-wrap" id="extTopicsSection" aria-label="延伸痛點話題與小暖老師解答">
+        <div class="ext-section-header">
+          <div>
+            <h3 class="ext-section-title">🔥 延伸痛點話題劇場 × 小暖老師神回覆（本單元 2 則）</h3>
+            <div class="ext-section-sub">最貼近國中生真實日常的兩則情境故事，讀完還可以直接向「小暖老師」提問！</div>
+          </div>
+          ${aiBadgeHtml}
+        </div>
+
+        <div class="ext-topics-list">
+          ${extList.map((ext, idx) => `
+            <article class="ext-topic-card" data-ext-id="${escapeHtml(ext.id)}">
+              <div class="ext-topic-head">
+                <span class="ext-num-pill">延伸話題 ${idx + 1}</span>
+                <span class="ext-tag-pill">${escapeHtml(ext.badge || "#青春痛點")}</span>
+              </div>
+              <h4 class="ext-topic-title">${escapeHtml(ext.title)}</h4>
+
+              <div class="ext-story-box">
+                <div class="ext-story-label">🎭 青春期真實痛點小劇場（虛構情境）</div>
+                <p class="ext-story-text">${escapeHtml(ext.story)}</p>
+              </div>
+
+              <div class="teacher-reply-card">
+                <div class="teacher-avatar-frame" aria-hidden="true">
+                  <picture>
+                    <source srcset="assets/roles/teacher.webp?v=20270102-v14" type="image/webp" />
+                    <img src="assets/roles/teacher.png?v=20270102-v14" alt="小暖老師" loading="lazy" decoding="async" />
+                  </picture>
+                </div>
+                <div>
+                  <div class="teacher-reply-badge">👩‍🏫 小暖老師（幽默又最懂青少年的性教育女老師）統一神回覆</div>
+                  <p class="teacher-reply-text">${escapeHtml(ext.teacherAnswer)}</p>
+                </div>
+              </div>
+
+              <div class="ext-qa-box">
+                <div class="ext-qa-header">
+                  <span class="ext-qa-title">🙋‍♀️ 還有疑問嗎？直接向小暖老師提問（同班同學可一起看解答）</span>
+                </div>
+                ${(ext.quickQuestions && ext.quickQuestions.length) ? `
+                  <div class="ext-quick-chips">
+                    ${ext.quickQuestions.map((qq) => `
+                      <button type="button" class="ext-quick-chip" onclick="fillQuickExtQuestion('${escapeHtml(ext.id)}', '${encodeURIComponent(qq)}')">
+                        💡 ${escapeHtml(qq)}
+                      </button>
+                    `).join("")}
+                  </div>
+                ` : ""}
+                <div class="ext-qa-input-row">
+                  <input type="text"
+                    id="extQaInput_${escapeHtml(ext.id)}"
+                    class="ext-qa-input"
+                    maxlength="180"
+                    placeholder="輸入你想問小暖老師的問題（簡單扼要、安全又保密）..."
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();askExtTeacher('${escapeHtml(unit.id)}','${escapeHtml(ext.id)}');}" />
+                  <button type="button"
+                    id="extQaBtn_${escapeHtml(ext.id)}"
+                    class="btn btn-primary btn-sm"
+                    style="min-height:40px;white-space:nowrap;"
+                    onclick="askExtTeacher('${escapeHtml(unit.id)}','${escapeHtml(ext.id)}')">
+                    ✨ 問小暖老師
+                  </button>
+                </div>
+                <div class="ext-qa-feed" id="extQaFeed_${escapeHtml(ext.id)}">
+                  ${renderExtQaFeedItems(extQaCache[ext.id] || [])}
+                </div>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderExtQaFeedItems(items) {
+    if (!items || !items.length) return "";
+    return items.slice(-12).reverse().map((item) => {
+      let parsed = { q: item.text || "", a: "", m: "" };
+      try {
+        const obj = JSON.parse(item.text);
+        if (obj && typeof obj === "object" && "q" in obj) parsed = obj;
+      } catch (_) {}
+      const who = item.isTeacher
+        ? "👑 指導老師代問"
+        : `${item.classCode || ""}班 ${item.seat || ""}號 ${item.name || "同學"}`;
+      return `
+        <div class="ext-qa-item">
+          <div class="ext-qa-q">
+            🙋 ${escapeHtml(parsed.q)}
+            <span class="ext-qa-q-meta">— ${escapeHtml(who)} · ${formatTime(item.createdAt)}</span>
+          </div>
+          <div class="ext-qa-a">👩‍🏫 <b>小暖老師：</b>${escapeHtml(parsed.a || "（回覆載入中）")}
+            ${parsed.m ? `<div><span class="ext-qa-model-tag">⚡ Powered by ${escapeHtml(parsed.m)}</span></div>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function loadUnitExtQaFeeds(unitId) {
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    if (!user) return;
+    const extList = (window.SEXED_EXT_MAP && window.SEXED_EXT_MAP[unitId]) || [];
+    const classCode = window.SexEdCloud.getActiveClassCode();
+    if (!classCode || !extList.length) return;
+
+    await Promise.all(extList.map(async (ext) => {
+      try {
+        const items = await window.SexEdCloud.fetchExtQa(classCode, unitId, ext.id);
+        extQaCache[ext.id] = items;
+        const feedEl = document.getElementById(`extQaFeed_${ext.id}`);
+        if (feedEl) feedEl.innerHTML = renderExtQaFeedItems(items);
+      } catch (_) {}
+    }));
+  }
+
+  window.fillQuickExtQuestion = function (extId, encodedQ) {
+    const inp = document.getElementById(`extQaInput_${extId}`);
+    if (!inp) return;
+    inp.value = decodeURIComponent(encodedQ || "");
+    inp.focus();
+  };
+
+  window.askExtTeacher = async function (unitId, extId) {
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    if (!user) {
+      openLoginGate();
+      return;
+    }
+    const inp = document.getElementById(`extQaInput_${extId}`);
+    const btn = document.getElementById(`extQaBtn_${extId}`);
+    const feedEl = document.getElementById(`extQaFeed_${extId}`);
+    const question = String(inp ? inp.value : "").trim();
+    if (!question) {
+      showToast("請先點選推薦問題或輸入你想問小暖老師的問題喔！");
+      if (inp) inp.focus();
+      return;
+    }
+    if (!user.isTeacher && Date.now() - lastExtAskAt < 5000) {
+      showToast("⏳ 小暖老師剛喝一口水，請間隔 5 秒再提問下一題喔！");
+      return;
+    }
+
+    const unit = getUnitById(unitId);
+    const extList = (window.SEXED_EXT_MAP && window.SEXED_EXT_MAP[unitId]) || [];
+    const ext = extList.find((e) => e.id === extId) || { title: "", story: "" };
+
+    lastExtAskAt = Date.now();
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ 小暖老師回覆中...";
+    }
+
+    try {
+      const res = await window.SexEdGemini.askTeacher({
+        unitId,
+        unitTitle: unit ? unit.title : "",
+        extId,
+        extTitle: ext.title,
+        extStory: ext.story,
+        question,
+        studentGender: user.gender || ""
+      });
+
+      const classCode = user.isTeacher ? window.SexEdCloud.getActiveClassCode() : user.classCode;
+      const saved = await window.SexEdCloud.publishExtQaEntry(classCode, unitId, extId, {
+        user,
+        question,
+        answer: res.answer,
+        modelUsed: res.modelUsed
+      });
+
+      if (inp) inp.value = "";
+      const curList = extQaCache[extId] ? [...extQaCache[extId]] : [];
+      if (saved && saved.post) curList.push(saved.post);
+      extQaCache[extId] = curList;
+      if (feedEl) feedEl.innerHTML = renderExtQaFeedItems(curList);
+      showToast(`👩‍🏫 小暖老師已用 ${res.modelUsed} 回覆完成並同步存檔！`);
+    } catch (err) {
+      showToast(`⚠️ ${err.message || "提問失敗，請稍後再試"}`);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "✨ 問小暖老師";
+      }
+    }
+  };
 
   // ==================== 渲染 Threads 討論區 ====================
   function getActiveTopicId() {
@@ -534,7 +786,6 @@
     const classCode = window.SexEdCloud.getActiveClassCode();
     const classLabel = (window.CLASS_CODE_TO_LABEL && window.CLASS_CODE_TO_LABEL[classCode]) || `${classCode}班`;
     const canPost = Boolean(unitThreadsOn || isTeacher);
-    const curRole = getRoleMeta(selectedRoleId);
 
     // 嚴格班級隔離過濾：學生絕不會看到其他班級貼文
     const postsMap = (currentTopicData && currentTopicData.posts) || {};
@@ -544,6 +795,13 @@
       if (isTeacher) return true;
       return !p.classCode || String(p.classCode) === String(user.classCode) || Boolean(p.isTeacher);
     });
+
+    // 每單元預設必須先扮演自己的性別角色（男生或女生）發言，完成後才解鎖其餘角色換位思考
+    const roleLock = getRoleLockState(user, realPosts);
+    if (roleLock.locked && roleLock.ownRoleId) {
+      selectedRoleId = roleLock.ownRoleId;
+    }
+    const curRole = getRoleMeta(selectedRoleId);
 
     const seedPosts = (activePrompt.seeds || []).map((s, i) => ({
       id: `seed_${currentUnitId}_${activePrompt.key}_${i}`,
@@ -594,16 +852,32 @@
 
       ${canPost ? `
         <div class="composer-box">
+          ${!isTeacher && roleLock.ownRoleMeta ? `
+            <div class="own-gender-banner ${roleLock.locked ? "" : "unlocked"}">
+              ${roleLock.locked
+                ? `👑 本單元首則發言規則：系統已依您的性別預設鎖定扮演【${roleLock.ownRoleMeta.name}】，先發表第一則本色觀點後，將立即解鎖其他 4 個角色換位思考！`
+                : `🔓 您已完成本單元【${roleLock.ownRoleMeta.name}】本色發言！現在可以自由切換全部 5 個角色進行換位思辨！`}
+            </div>
+          ` : ""}
           <div class="role-picker-wrap">
-            <div class="role-picker-label">🎭 步驟 1：選擇你要扮演的角色（五選一：男生／女生／爸爸／媽媽／路人）</div>
+            <div class="role-picker-label">🎭 步驟 1：選擇你要扮演的角色（${roleLock.locked && roleLock.ownRoleMeta ? `首則必先扮演自己性別：${roleLock.ownRoleMeta.name}` : "五選一：男生／女生／爸爸／媽媽／路人"}）</div>
             <div class="role-grid">
-              ${ROLES.map((r) => `
-                <button type="button" class="role-btn ${r.id === selectedRoleId ? "active" : ""}" onclick="selectRole('${r.id}')">
-                  ${renderCuteAvatar(r.id)}
-                  <span class="role-name">${r.name}</span>
-                  <span class="role-sub">${r.sub}</span>
-                </button>
-              `).join("")}
+              ${ROLES.map((r) => {
+                const isBtnLocked = Boolean(roleLock.locked && r.id !== roleLock.ownRoleId);
+                const isOwnRole = Boolean(!isTeacher && r.id === roleLock.ownRoleId);
+                return `
+                  <button type="button"
+                    class="role-btn ${r.id === selectedRoleId ? "active" : ""} ${isBtnLocked ? "role-locked" : ""}"
+                    onclick="selectRole('${r.id}')"
+                    aria-disabled="${isBtnLocked ? "true" : "false"}">
+                    ${renderCuteAvatar(r.id)}
+                    <span class="role-name">${r.name}</span>
+                    <span class="role-sub">${r.sub}</span>
+                    ${isOwnRole ? `<span class="role-own-tag">${roleLock.locked ? "👑 預設必先發言" : "⭐ 本人性別"}</span>` : ""}
+                    ${isBtnLocked ? `<span class="role-lock-tag">🔒 本色發言後解鎖</span>` : ""}
+                  </button>
+                `;
+              }).join("")}
             </div>
           </div>
 
@@ -704,6 +978,9 @@
     }
     currentUnitId = unitId;
     currentPromptKey = "t1";
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    const ownRole = getOwnGenderRoleId(user);
+    if (ownRole) selectedRoleId = ownRole;
     closeMobileDrawer();
     renderToc();
     renderReader();
@@ -718,6 +995,12 @@
   };
 
   window.selectRole = function (roleId) {
+    const user = window.getEffectiveUser && window.getEffectiveUser();
+    const lock = getRoleLockState(user, getCurrentUnitRealPosts());
+    if (lock.locked && roleId !== lock.ownRoleId) {
+      showToast(`🔒 本單元第一則必須先扮演自己的性別角色【${lock.ownRoleMeta.name}】發言，發佈後立刻解鎖其他角色喔！`);
+      return;
+    }
     selectedRoleId = roleId;
     const prevDraft = document.getElementById("threadComposerInput")?.value || "";
     renderThreadsPanel();
@@ -759,10 +1042,14 @@
     }
 
     lastSubmitAt = Date.now();
+    const lockBefore = getRoleLockState(user, getCurrentUnitRealPosts());
+    const effectiveRoleId = lockBefore.locked && lockBefore.ownRoleId ? lockBefore.ownRoleId : selectedRoleId;
+    selectedRoleId = effectiveRoleId;
+
     const classCode = user.isTeacher ? window.SexEdCloud.getActiveClassCode() : user.classCode;
     const topicId = window.SexEdCloud.makeTopicId(classCode, currentUnitId, currentPromptKey);
     const res = await window.SexEdCloud.publishPost(topicId, {
-      roleId: selectedRoleId,
+      roleId: effectiveRoleId,
       author: user.isTeacher ? "指導老師" : `${user.classCode}班 ${user.seat}號 ${user.name}`,
       authorKey: user.isTeacher ? "TEACHER" : `${user.classCode}_${user.seat}_${user.studentId}`,
       classCode,
@@ -777,7 +1064,11 @@
     if (res.queued) {
       showToast("📶 網路不穩，串文已暫存本地並將於恢復連線時自動補傳！");
     } else if (res.ok) {
-      showToast(`✅ 已即時發表至【${classCode}班】並永久存入資料庫！`);
+      if (lockBefore.locked && !user.isTeacher) {
+        showToast(`🔓 已完成【${lockBefore.ownRoleMeta.name}】本色發言並存入雲端！現在已解鎖全部 5 個角色自由換位思考！`);
+      } else {
+        showToast(`✅ 已即時發表至【${classCode}班】並永久存入資料庫！`);
+      }
     } else {
       showToast(`⚠️ ${res.error || "發文失敗"}`);
     }
@@ -1025,8 +1316,75 @@
     document.getElementById("teacherAccessModeSelect").value = cfg.accessMode || "lesson1";
     document.getElementById("teacherLockModeSelect").value = cfg.threadsLockMode || "readonly";
     document.getElementById("teacherCloudUrlInput").value = window.SexEdCloud.getCloudApiUrl();
+
+    // 載入 AI 小暖老師 Gemini 設定
+    const modelSel = document.getElementById("teacherGeminiModelSelect");
+    const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : {};
+    const localAi = window.SexEdGemini ? window.SexEdGemini.getLocalConfig() : {};
+    if (modelSel && window.SexEdGemini) {
+      modelSel.innerHTML = window.SexEdGemini.MODEL_OPTIONS
+        .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
+        .join("");
+      modelSel.value = aiCfg.model || window.SexEdGemini.DEFAULT_MODEL;
+    }
+    const keyInp = document.getElementById("teacherGeminiKeyInput");
+    if (keyInp) keyInp.value = localAi.apiKey || "";
+    const shareCb = document.getElementById("teacherShareKeyCheckbox");
+    if (shareCb) shareCb.checked = Boolean(cfg.aiConfig && cfg.aiConfig.shareKeyToClass);
+    const proxyInp = document.getElementById("teacherGeminiProxyInput");
+    if (proxyInp) proxyInp.value = localAi.proxyUrl || (cfg.aiConfig && cfg.aiConfig.proxyUrl) || "";
+    updateGeminiStatusBadge();
+
     renderTeacherUnitSwitches();
     document.getElementById("teacherModal").classList.add("open");
+  };
+
+  function updateGeminiStatusBadge() {
+    const el = document.getElementById("teacherGeminiStatusBadge");
+    if (!el || !window.SexEdGemini) return;
+    const eff = window.SexEdGemini.getEffectiveAiConfig();
+    if (eff.mode === "proxy") {
+      el.textContent = `✅ 已啟用 Worker 安全代理（模型：${eff.model}）`;
+    } else if (eff.hasRemoteSharedKey) {
+      el.textContent = `✅ 已同步金鑰至本教室全班平板（模型：${eff.model}）`;
+    } else if (eff.hasLocalKey) {
+      el.textContent = `🔐 已存於老師本機（僅限本裝置使用 · 模型：${eff.model}）`;
+    } else {
+      el.textContent = "⚠️ 尚未設定 Gemini API 金鑰（學生暫無法即時提問）";
+    }
+  }
+
+  window.testGeminiTeacherBtn = async function () {
+    if (!window.isTeacherUser() || !window.SexEdGemini) return;
+    const keyVal = document.getElementById("teacherGeminiKeyInput")?.value.trim() || window.SexEdGemini.getEffectiveAiConfig().apiKey;
+    const proxyVal = document.getElementById("teacherGeminiProxyInput")?.value.trim() || "";
+    const modelVal = document.getElementById("teacherGeminiModelSelect")?.value || window.SexEdGemini.DEFAULT_MODEL;
+    const badge = document.getElementById("teacherGeminiStatusBadge");
+    if (badge) badge.textContent = "⏳ 正在測試小暖老師 Gemini 連線...";
+    try {
+      const r = await window.SexEdGemini.testConnection({ apiKey: keyVal, proxyUrl: proxyVal, model: modelVal });
+      if (badge) badge.textContent = `✅ 連線成功！模型 ${r.modelUsed}（${r.ms} ms）`;
+      showToast(`👩‍🏫 連線成功（${r.modelUsed} · ${r.ms}ms）：${r.answer.slice(0, 48)}…`);
+    } catch (err) {
+      if (badge) badge.textContent = `❌ 測試失敗：${err.message}`;
+      showToast(`❌ Gemini 連線失敗：${err.message}`);
+    }
+  };
+
+  window.clearSharedGeminiKeyBtn = async function () {
+    if (!window.isTeacherUser()) return;
+    if (window.SexEdGemini) window.SexEdGemini.saveLocalConfig({ apiKey: "", proxyUrl: "" });
+    const keyInp = document.getElementById("teacherGeminiKeyInput");
+    const proxyInp = document.getElementById("teacherGeminiProxyInput");
+    const shareCb = document.getElementById("teacherShareKeyCheckbox");
+    if (keyInp) keyInp.value = "";
+    if (proxyInp) proxyInp.value = "";
+    if (shareCb) shareCb.checked = false;
+    await window.SexEdCloud.saveCourseConfig({
+      aiConfig: { sharedApiKey: "", shareKeyToClass: false, proxyUrl: "" }
+    });
+    updateGeminiStatusBadge();
+    showToast("🗑️ 已清除本機與教室雲端上的 Gemini API 金鑰！");
   };
 
   window.applyTeacherLessonPreset = function (lessonNum) {
@@ -1059,10 +1417,33 @@
       window.SexEdCloud.setCloudApiUrl(newUrl);
     }
 
+    const aiModel = document.getElementById("teacherGeminiModelSelect")?.value || "gemini-4-hydrogen";
+    const aiKeyInput = document.getElementById("teacherGeminiKeyInput")?.value.trim() || "";
+    const shareToClass = Boolean(document.getElementById("teacherShareKeyCheckbox")?.checked);
+    const aiProxyUrl = document.getElementById("teacherGeminiProxyInput")?.value.trim() || "";
+
+    if (window.SexEdGemini) {
+      window.SexEdGemini.saveLocalConfig({
+        apiKey: aiKeyInput,
+        model: aiModel,
+        proxyUrl: aiProxyUrl
+      });
+    }
+
+    const curAi = (window.SexEdCloud.getCourseConfig().aiConfig) || {};
+    const nextSharedKey = shareToClass ? (aiKeyInput || curAi.sharedApiKey || "") : "";
+
     const res = await window.SexEdCloud.saveCourseConfig({
       startUnitId,
       accessMode,
-      threadsLockMode
+      threadsLockMode,
+      aiConfig: {
+        enabled: true,
+        model: aiModel,
+        proxyUrl: aiProxyUrl,
+        sharedApiKey: nextSharedKey,
+        shareKeyToClass: Boolean(shareToClass && nextSharedKey)
+      }
     });
 
     currentUnitId = startUnitId;
@@ -1070,7 +1451,7 @@
     renderToc();
     renderReader();
     subscribeActiveTopic();
-    showToast(res.ok ? "💾 課程設定已即時同步至全班平板！" : "⚠️ 已先儲存本機，雲端連線恢復後自動同步。");
+    showToast(res.ok ? "💾 課程與 AI 小暖老師設定已即時同步至全班平板！" : "⚠️ 已先儲存本機，雲端連線恢復後自動同步。");
   };
 
   window.testCloudWorkerBtn = async function () {
@@ -1207,11 +1588,89 @@
 </html>`;
   }
 
+  function populateRecordsUnitFilterSelect(unitIds) {
+    const sel = document.getElementById("recordsUnitFilterSelect");
+    if (!sel) return;
+    const prev = sel.value || "all";
+    const list = (unitIds || []).map((id) => getUnitById(id)).filter(Boolean);
+    sel.innerHTML = `<option value="all">全部已載入單元（${list.length} 單元）</option>` +
+      list.map((u) => {
+        const isOpen = window.SexEdCloud.isUnitThreadsEnabled(u.id);
+        return `<option value="${u.id}">${isOpen ? "💬" : "🔒"} [${u.lesson === 1 ? "一" : "二"}·${u.number}] ${escapeHtml(u.title)}</option>`;
+      }).join("");
+    sel.value = list.some((u) => u.id === prev) ? prev : "all";
+  }
+
+  function filterRecordsList(records, { classCode = "all", unitId = "all", status = "all", roleId = "all", keyword = "" } = {}) {
+    const kw = String(keyword || "").trim().toLowerCase();
+    return (records || []).filter((r) => {
+      if (classCode !== "all" && String(r.classCode) !== String(classCode)) return false;
+      if (unitId !== "all" && String(r.unitId) !== String(unitId)) return false;
+      if (status !== "all") {
+        const isOpen = window.SexEdCloud.isUnitThreadsEnabled(r.unitId);
+        if (status === "open" && !isOpen) return false;
+        if (status === "closed" && isOpen) return false;
+      }
+      if (roleId !== "all" && String(r.roleId) !== String(roleId)) return false;
+      if (kw) {
+        const hay = `${r.classCode || ""} ${r.seat || ""} ${r.name || ""} ${r.text || ""} ${r.question || ""} ${r.answer || ""}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+  }
+
+  function getFilteredTeacherRecords() {
+    const unitId = document.getElementById("recordsUnitFilterSelect")?.value || "all";
+    const status = document.getElementById("recordsStatusFilterSelect")?.value || "all";
+    const keyword = document.getElementById("recordsSearchInput")?.value || "";
+    return filterRecordsList(lastExportBundle.records || [], {
+      classCode: recordsSelectedClass,
+      unitId,
+      status,
+      roleId: recordsRoleFilter,
+      keyword
+    });
+  }
+
+  function buildUnitStatsSummary(unitIds, records) {
+    return (unitIds || []).map((uid) => {
+      const unit = getUnitById(uid);
+      const list = (records || []).filter((r) => r.unitId === uid);
+      const roleCounts = { boy: 0, girl: 0, dad: 0, mom: 0, passerby: 0 };
+      const classSet = new Set();
+      let likes = 0, anger = 0;
+      list.forEach((r) => {
+        if (roleCounts[r.roleId] !== undefined) roleCounts[r.roleId]++;
+        if (r.classCode) classSet.add(r.classCode);
+        likes += Number(r.likes) || 0;
+        anger += Number(r.anger) || 0;
+      });
+      return {
+        unitId: uid,
+        unit,
+        isOpen: window.SexEdCloud.isUnitThreadsEnabled(uid),
+        postCount: list.length,
+        classCount: classSet.size,
+        roleCounts,
+        likes,
+        anger,
+        totalReactions: likes + anger
+      };
+    });
+  }
+
   window.openTeacherRecordsModal = function () {
     if (!window.isTeacherUser()) {
       showToast("🔒 此功能僅限指導老師使用！");
       return;
     }
+    recordsSelectedClass = "all";
+    recordsRoleFilter = "all";
+    recordsTab = "records";
+    document.querySelectorAll(".records-tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-rtab") === recordsTab);
+    });
     document.getElementById("teacherRecordsModal").classList.add("open");
     refreshTeacherRecordsCenter();
   };
@@ -1221,13 +1680,79 @@
     if (m) m.classList.remove("open");
   };
 
+  window.handleExportUnitScopeChange = function () {
+    const sel = document.getElementById("recordsUnitFilterSelect");
+    if (sel) sel.value = "all";
+    refreshTeacherRecordsCenter();
+  };
+
+  window.switchTeacherRecordsTab = function (tab) {
+    recordsTab = ["records", "units", "aiqa"].includes(tab) ? tab : "records";
+    document.querySelectorAll(".records-tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-rtab") === recordsTab);
+    });
+    if (recordsTab === "aiqa" && !lastExtQaBundle.fetchedAt) {
+      loadTeacherExtQaRecords();
+      return;
+    }
+    applyTeacherRecordsFilters();
+  };
+
+  window.selectTeacherRecordsRole = function (roleId) {
+    recordsRoleFilter = roleId || "all";
+    applyTeacherRecordsFilters();
+  };
+
+  window.toggleTeacherRecordsClassFilter = function (cls) {
+    recordsSelectedClass = recordsSelectedClass === cls ? "all" : cls;
+    applyTeacherRecordsFilters();
+  };
+
+  window.jumpToUnitRecords = function (unitId) {
+    const sel = document.getElementById("recordsUnitFilterSelect");
+    if (sel) sel.value = unitId;
+    window.switchTeacherRecordsTab("records");
+  };
+
+  window.toggleUnitThreadsFromRecords = async function (unitId) {
+    if (!window.isTeacherUser()) return;
+    const unit = getUnitById(unitId);
+    const nextVal = !window.SexEdCloud.isUnitThreadsEnabled(unitId);
+    await window.SexEdCloud.setUnitThreadsEnabled(unitId, nextVal);
+    populateRecordsUnitFilterSelect(lastLoadedUnitIds);
+    applyTeacherRecordsFilters();
+    showToast(nextVal
+      ? `✅ 已開啟【單元 ${unit.number}】討論！`
+      : `🔒 已關閉【單元 ${unit.number}】討論！`);
+  };
+
+  async function loadTeacherExtQaRecords() {
+    if (!window.isTeacherUser()) return;
+    const statusEl = document.getElementById("exportStatusLabel");
+    const classCodes = lastLoadedClassCodes.length ? lastLoadedClassCodes : (window.CLASS_OPTIONS || []).map((c) => c.code);
+    const unitIds = lastLoadedUnitIds.length ? lastLoadedUnitIds : [currentUnitId];
+    if (statusEl) statusEl.textContent = `⏳ 正在載入延伸話題 AI 提問紀錄（${classCodes.length} 班 × ${unitIds.length} 單元）...`;
+    try {
+      const qaBundle = await window.SexEdCloud.fetchMultiClassExtQa({
+        classCodes,
+        unitIds,
+        extMap: window.SEXED_EXT_MAP || {},
+        onProgress: (done, total) => {
+          if (statusEl) statusEl.textContent = `⏳ 載入延伸話題 AI 提問紀錄（${done} / ${total}）...`;
+        }
+      });
+      lastExtQaBundle = qaBundle;
+      applyTeacherRecordsFilters();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `❌ AI 提問紀錄載入失敗：${err.message}`;
+    }
+  }
+
   window.refreshTeacherRecordsCenter = async function () {
     if (!window.isTeacherUser()) return;
     const classScope = document.getElementById("exportClassScopeSelect")?.value || "all";
-    const unitScope = document.getElementById("exportUnitScopeSelect")?.value || "current";
+    const unitScope = document.getElementById("exportUnitScopeSelect")?.value || "all";
     const statusEl = document.getElementById("exportStatusLabel");
-    const gridEl = document.getElementById("exportClassStatsGrid");
-    const previewEl = document.getElementById("exportPreviewWrap");
 
     const classCodes = classScope === "current"
       ? [window.SexEdCloud.getActiveClassCode()]
@@ -1238,6 +1763,12 @@
     else if (unitScope === "lesson2") unitIds = allUnits.filter((u) => u.lesson === 2).map((u) => u.id);
     else if (unitScope === "all") unitIds = allUnits.map((u) => u.id);
 
+    lastLoadedClassCodes = classCodes;
+    lastLoadedUnitIds = unitIds;
+    lastExtQaBundle = { records: [], fetchedAt: 0 };
+    if (classScope === "current") recordsSelectedClass = "all";
+
+    populateRecordsUnitFilterSelect(unitIds);
     if (statusEl) statusEl.textContent = `⏳ 正在從 Cloudflare 資料庫即時彙整 ${classCodes.length} 班 × ${unitIds.length} 單元...`;
 
     try {
@@ -1250,56 +1781,233 @@
       });
       lastExportBundle = bundle;
 
-      if (statusEl) {
-        statusEl.textContent = `✅ 即時彙整完成！共 ${bundle.records.length} 則留言（涵蓋 ${classCodes.length} 班 × ${unitIds.length} 單元 · 更新時間 ${formatTime(bundle.fetchedAt)}）`;
-      }
-
-      if (gridEl) {
-        gridEl.innerHTML = classCodes.map((cls) => {
-          const cnt = bundle.byClassCount[cls] || 0;
-          return `
-            <div class="export-class-stat ${cnt > 0 ? "has-data" : ""}">
-              <div class="export-class-code">${cls}班</div>
-              <div class="export-class-num">${cnt} 則</div>
-            </div>
-          `;
-        }).join("");
-      }
-
-      if (previewEl) {
-        if (!bundle.records.length) {
-          previewEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">此範圍內目前尚無學生發言紀錄。</div>`;
-        } else {
-          const topRows = bundle.records.slice(0, 80).map((r) => {
-            const u = getUnitById(r.unitId);
-            return `<tr>
-              <td style="white-space:nowrap;font-weight:800;">${escapeHtml(r.classCode)}班 ${escapeHtml(r.seat)}號 ${escapeHtml(r.name)}</td>
-              <td>${u ? `[${u.number}] ${escapeHtml(u.title.slice(0, 12))}` : escapeHtml(r.unitId)}</td>
-              <td style="white-space:nowrap;">${escapeHtml(getRoleMeta(r.roleId).name)}</td>
-              <td>${escapeHtml(r.text)}</td>
-              <td style="white-space:nowrap;">🌈${r.likes} 🔥${r.anger}</td>
-            </tr>`;
-          }).join("");
-          previewEl.innerHTML = `
-            <table class="export-preview-table">
-              <thead>
-                <tr><th>班級／學生</th><th>單元</th><th>角色</th><th>留言內容</th><th>互動</th></tr>
-              </thead>
-              <tbody>${topRows}</tbody>
-            </table>
-          `;
-        }
+      if (recordsTab === "aiqa") {
+        await loadTeacherExtQaRecords();
+      } else {
+        applyTeacherRecordsFilters();
       }
     } catch (err) {
       if (statusEl) statusEl.textContent = `❌ 彙整失敗：${err.message}`;
     }
   };
 
+  window.applyTeacherRecordsFilters = function () {
+    const statusEl = document.getElementById("exportStatusLabel");
+    const roleBarEl = document.getElementById("teacherRoleFilterBar");
+    const kpiEl = document.getElementById("recordsKpiGrid");
+    const gridEl = document.getElementById("exportClassStatsGrid");
+    const previewEl = document.getElementById("exportPreviewWrap");
+
+    const unitFilter = document.getElementById("recordsUnitFilterSelect")?.value || "all";
+    const statusFilter = document.getElementById("recordsStatusFilterSelect")?.value || "all";
+    const keyword = document.getElementById("recordsSearchInput")?.value || "";
+
+    // 先算不含角色篩選的基底，方便顯示各角色即時次數
+    const baseNoRole = filterRecordsList(lastExportBundle.records || [], {
+      classCode: recordsSelectedClass,
+      unitId: unitFilter,
+      status: statusFilter,
+      roleId: "all",
+      keyword
+    });
+    const filtered = recordsRoleFilter === "all"
+      ? baseNoRole
+      : baseNoRole.filter((r) => r.roleId === recordsRoleFilter);
+
+    if (roleBarEl) {
+      const roleOptions = [
+        { id: "all", label: "👥 全部角色" },
+        { id: "boy", label: "🧢 男生" },
+        { id: "girl", label: "🎀 女生" },
+        { id: "dad", label: "👔 爸爸" },
+        { id: "mom", label: "👜 媽媽" },
+        { id: "passerby", label: "🧋 路人" }
+      ];
+      roleBarEl.innerHTML = roleOptions.map((opt) => {
+        const cnt = opt.id === "all"
+          ? baseNoRole.length
+          : baseNoRole.filter((r) => r.roleId === opt.id).length;
+        return `
+          <button type="button" class="role-filter-chip ${recordsRoleFilter === opt.id ? "active" : ""}" onclick="selectTeacherRecordsRole('${opt.id}')">
+            ${opt.label} (${cnt})
+          </button>
+        `;
+      }).join("");
+    }
+
+    const uniqueStudents = new Set(filtered.map((r) => r.authorKey || `${r.classCode}_${r.seat}_${r.name}`)).size;
+    const sumLikes = filtered.reduce((s, r) => s + (Number(r.likes) || 0), 0);
+    const sumAnger = filtered.reduce((s, r) => s + (Number(r.anger) || 0), 0);
+    const openUnitsCnt = lastLoadedUnitIds.filter((uid) => window.SexEdCloud.isUnitThreadsEnabled(uid)).length;
+
+    if (statusEl) {
+      const clsTxt = recordsSelectedClass === "all" ? `全部 ${lastLoadedClassCodes.length} 班` : `已篩選 ${recordsSelectedClass}班`;
+      const roleTxt = recordsRoleFilter === "all" ? "全角色" : `角色：${getRoleMeta(recordsRoleFilter).name}`;
+      statusEl.textContent = `✅ 即時檢視：${clsTxt} · ${roleTxt} · 符合 ${filtered.length} / ${(lastExportBundle.records || []).length} 則留言（開放中單元 ${openUnitsCnt}/${lastLoadedUnitIds.length} · 更新 ${formatTime(lastExportBundle.fetchedAt)}）`;
+    }
+
+    if (kpiEl) {
+      kpiEl.innerHTML = `
+        <div class="records-kpi-card"><div class="records-kpi-label">💬 符合條件留言</div><div class="records-kpi-val">${filtered.length}</div></div>
+        <div class="records-kpi-card"><div class="records-kpi-label">🧑‍🎓 參與人數</div><div class="records-kpi-val">${uniqueStudents}</div></div>
+        <div class="records-kpi-card"><div class="records-kpi-label">🌈 彩虹認同總數</div><div class="records-kpi-val">${sumLikes}</div></div>
+        <div class="records-kpi-card"><div class="records-kpi-label">🔥 彩虹炎上總數</div><div class="records-kpi-val">${sumAnger}</div></div>
+      `;
+    }
+
+    if (gridEl) {
+      const classBase = filterRecordsList(lastExportBundle.records || [], {
+        classCode: "all",
+        unitId: unitFilter,
+        status: statusFilter,
+        roleId: recordsRoleFilter,
+        keyword
+      });
+      gridEl.innerHTML = lastLoadedClassCodes.map((cls) => {
+        const cnt = classBase.filter((r) => String(r.classCode) === String(cls)).length;
+        const isSel = recordsSelectedClass === cls;
+        return `
+          <div class="export-class-stat clickable ${cnt > 0 ? "has-data" : ""} ${isSel ? "selected-class" : ""}"
+               onclick="toggleTeacherRecordsClassFilter('${cls}')"
+               title="點擊切換只看 ${cls}班">
+            <div class="export-class-code">${cls}班</div>
+            <div class="export-class-num">${cnt} 則</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    if (!previewEl) return;
+
+    // 分頁 2：各單元討論狀態與次數總覽（35 單元）
+    if (recordsTab === "units") {
+      let unitSummary = buildUnitStatsSummary(lastLoadedUnitIds, filtered);
+      if (unitFilter !== "all") unitSummary = unitSummary.filter((x) => x.unitId === unitFilter);
+      if (statusFilter === "open") unitSummary = unitSummary.filter((x) => x.isOpen);
+      if (statusFilter === "closed") unitSummary = unitSummary.filter((x) => !x.isOpen);
+      if (keyword.trim()) {
+        const kw = keyword.trim().toLowerCase();
+        unitSummary = unitSummary.filter((x) => x.unit && (x.unit.title + x.unit.number + x.unit.tag).toLowerCase().includes(kw));
+      }
+
+      previewEl.innerHTML = `
+        <table class="export-preview-table unit-stats-table">
+          <thead>
+            <tr>
+              <th>單元</th>
+              <th>討論狀態（可點切換）</th>
+              <th>留言次數</th>
+              <th>參與班數</th>
+              <th>各角色分佈次數</th>
+              <th>互動</th>
+              <th>瀏覽</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${unitSummary.map((row) => `
+              <tr>
+                <td style="font-weight:800;">
+                  [${row.unit ? `${row.unit.lesson === 1 ? "一" : "二"}·${row.unit.number}` : ""}] ${escapeHtml(row.unit ? row.unit.title : row.unitId)}
+                </td>
+                <td>
+                  <button type="button" class="unit-status-pill ${row.isOpen ? "open" : "closed"}" style="border:none;cursor:pointer;" onclick="toggleUnitThreadsFromRecords('${row.unitId}')">
+                    ${row.isOpen ? "💬 開放中" : "🔒 已關閉"}
+                  </button>
+                </td>
+                <td style="font-weight:900;color:var(--indigo);white-space:nowrap;">${row.postCount} 次</td>
+                <td style="white-space:nowrap;">${row.classCount} 班</td>
+                <td>
+                  <div class="role-mini-pills">
+                    <span class="role-mini-pill">男:${row.roleCounts.boy}</span>
+                    <span class="role-mini-pill">女:${row.roleCounts.girl}</span>
+                    <span class="role-mini-pill">爸:${row.roleCounts.dad}</span>
+                    <span class="role-mini-pill">媽:${row.roleCounts.mom}</span>
+                    <span class="role-mini-pill">路:${row.roleCounts.passerby}</span>
+                  </div>
+                </td>
+                <td style="white-space:nowrap;">🌈${row.likes} 🔥${row.anger}</td>
+                <td>
+                  <button type="button" class="btn btn-sm" style="padding:3px 8px;font-size:0.74rem;" onclick="jumpToUnitRecords('${row.unitId}')">🔍 看紀錄</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+      return;
+    }
+
+    // 分頁 3：延伸話題 AI 提問紀錄
+    if (recordsTab === "aiqa") {
+      const qaFiltered = filterRecordsList(lastExtQaBundle.records || [], {
+        classCode: recordsSelectedClass,
+        unitId: unitFilter,
+        status: "all",
+        roleId: "all",
+        keyword
+      });
+      if (!qaFiltered.length) {
+        previewEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">此範圍內目前尚無學生在延伸話題向小暖老師提問的紀錄。</div>`;
+        return;
+      }
+      previewEl.innerHTML = `
+        <table class="export-preview-table">
+          <thead>
+            <tr><th>班級／學生</th><th>單元與延伸話題</th><th>學生提問</th><th>小暖老師 Gemini 回覆</th><th>時間</th></tr>
+          </thead>
+          <tbody>
+            ${qaFiltered.slice(0, 100).map((r) => {
+              const u = getUnitById(r.unitId);
+              return `<tr>
+                <td style="white-space:nowrap;font-weight:800;">${escapeHtml(r.classCode)}班 ${escapeHtml(r.seat)}號 ${escapeHtml(r.name)}</td>
+                <td><div style="font-weight:800;">${u ? `[${u.number}] ${escapeHtml(u.title.slice(0, 12))}` : escapeHtml(r.unitId)}</div><div style="font-size:0.74rem;color:var(--ink-muted);">${escapeHtml((r.extTitle || "").slice(0, 22))}</div></td>
+                <td>${escapeHtml(r.question)}</td>
+                <td>${escapeHtml(r.answer)}${r.modelUsed ? `<div style="font-size:0.7rem;color:var(--ink-muted);">⚡ ${escapeHtml(r.modelUsed)}</div>` : ""}</td>
+                <td style="white-space:nowrap;">${formatTime(r.createdAt)}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+      return;
+    }
+
+    // 分頁 1：各班學生討論紀錄（支援角色篩選）
+    if (!filtered.length) {
+      previewEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">目前篩選條件下尚無符合的學生發言紀錄。</div>`;
+      return;
+    }
+    const topRows = filtered.slice(0, 150).map((r) => {
+      const u = getUnitById(r.unitId);
+      const isOpen = window.SexEdCloud.isUnitThreadsEnabled(r.unitId);
+      const rMeta = getRoleMeta(r.roleId);
+      return `<tr>
+        <td style="white-space:nowrap;font-weight:800;">${escapeHtml(r.classCode)}班 ${escapeHtml(r.seat)}號 ${escapeHtml(r.name)}</td>
+        <td>
+          <div>${u ? `[${u.number}] ${escapeHtml(u.title.slice(0, 12))}` : escapeHtml(r.unitId)}</div>
+          <span class="unit-status-pill ${isOpen ? "open" : "closed"}" style="margin-top:2px;">${isOpen ? "💬 開放" : "🔒 關閉"}</span>
+        </td>
+        <td style="white-space:nowrap;"><span class="role-chip ${rMeta.chipClass}">${escapeHtml(rMeta.name)}</span></td>
+        <td>${escapeHtml(r.text)}</td>
+        <td style="white-space:nowrap;">🌈${r.likes} 🔥${r.anger}</td>
+        <td style="white-space:nowrap;">${formatTime(r.createdAt)}</td>
+      </tr>`;
+    }).join("");
+    previewEl.innerHTML = `
+      <table class="export-preview-table">
+        <thead>
+          <tr><th>班級／學生</th><th>單元與狀態</th><th>扮演角色</th><th>留言內容</th><th>互動</th><th>時間</th></tr>
+        </thead>
+        <tbody>${topRows}</tbody>
+      </table>
+    `;
+  };
+
   window.exportRecordsToGoogleSheetsCsv = function () {
     if (!window.isTeacherUser()) return;
-    const recs = lastExportBundle.records || [];
+    const recs = getFilteredTeacherRecords();
     if (!recs.length) {
-      showToast("目前範圍內沒有可匯出的留言紀錄喔！");
+      showToast("目前篩選條件下沒有可匯出的留言紀錄喔！");
       return;
     }
     const csv = buildSheetsCsv(recs);
@@ -1313,9 +2021,9 @@
 
   window.copyAndOpenGoogleSheets = async function () {
     if (!window.isTeacherUser()) return;
-    const recs = lastExportBundle.records || [];
+    const recs = getFilteredTeacherRecords();
     if (!recs.length) {
-      showToast("目前範圍內沒有可複製的留言紀錄喔！");
+      showToast("目前篩選條件下沒有可複製的留言紀錄喔！");
       return;
     }
     const tsv = buildSheetsTsv(recs);
@@ -1330,9 +2038,9 @@
 
   window.exportRecordsToGoogleDocsWord = function () {
     if (!window.isTeacherUser()) return;
-    const recs = lastExportBundle.records || [];
+    const recs = getFilteredTeacherRecords();
     if (!recs.length) {
-      showToast("目前範圍內沒有可匯出的留言紀錄喔！");
+      showToast("目前篩選條件下沒有可匯出的留言紀錄喔！");
       return;
     }
     const html = buildGoogleDocsHtml(recs, "青春期談談性｜各班 Threads 討論完整紀錄");
@@ -1346,9 +2054,9 @@
 
   window.copyAndOpenGoogleDocs = async function () {
     if (!window.isTeacherUser()) return;
-    const recs = lastExportBundle.records || [];
+    const recs = getFilteredTeacherRecords();
     if (!recs.length) {
-      showToast("目前範圍內沒有可複製的留言紀錄喔！");
+      showToast("目前篩選條件下沒有可複製的留言紀錄喔！");
       return;
     }
     const html = buildGoogleDocsHtml(recs, "青春期談談性｜各班 Threads 討論完整紀錄");
@@ -1420,7 +2128,13 @@
     buildGoogleDocsHtml,
     triggerPostEffect,
     switchViewTab: window.switchViewTab,
-    setTocFilter: window.setTocFilter
+    setTocFilter: window.setTocFilter,
+    getOwnGenderRoleId,
+    hasStudentPostedOwnGender,
+    getRoleLockState,
+    filterRecordsList,
+    buildUnitStatsSummary,
+    renderExtensionTopicsHtml
   };
 
   // ==================== 初始化 ====================

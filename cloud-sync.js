@@ -32,6 +32,13 @@
     accessMode: "lesson1",       // "lesson1" | "lesson2" | "from_start" | "single" | "all"
     unitThreadsEnabled: {},      // 逐單元開關字典，預設空物件 = 全部 35 單元皆關閉
     threadsLockMode: "readonly", // "readonly"（鎖定發言可看舊文）| "hide"（完全隱藏討論區）
+    aiConfig: {
+      enabled: true,
+      model: "gemini-4-hydrogen",
+      proxyUrl: "",
+      sharedApiKey: "",
+      shareKeyToClass: false
+    },
     updatedAt: 0
   };
 
@@ -103,6 +110,10 @@
     return `${classCode}__${unitId}__${promptKey}`;
   }
 
+  function makeExtQaTopicId(classCode, unitId, extId) {
+    return `${classCode}__${unitId}__qa_${extId}`;
+  }
+
   function localTopicStorageKey(topicId) {
     return `sexed_threads_cache_v2_${getRoomId()}_${topicId}`;
   }
@@ -139,7 +150,7 @@
   }
 
   function resolvePostRoleId(post) {
-    const valid = new Set(["boy", "girl", "dad", "mom", "passerby"]);
+    const valid = new Set(["boy", "girl", "dad", "mom", "passerby", "teacher"]);
     let r = "";
     if (post && post.group && String(post.group).startsWith("role:")) {
       r = String(post.group).slice(5);
@@ -163,12 +174,20 @@
     const unitMap = src.unitThreadsEnabled && typeof src.unitThreadsEnabled === "object" && !Array.isArray(src.unitThreadsEnabled)
       ? { ...src.unitThreadsEnabled }
       : {};
+    const rawAi = src.aiConfig && typeof src.aiConfig === "object" ? src.aiConfig : {};
     return {
       ...DEFAULT_COURSE_CONFIG,
       startUnitId: src.startUnitId || DEFAULT_COURSE_CONFIG.startUnitId,
       accessMode: src.accessMode || DEFAULT_COURSE_CONFIG.accessMode,
       unitThreadsEnabled: unitMap,
       threadsLockMode: src.threadsLockMode === "hide" ? "hide" : "readonly",
+      aiConfig: {
+        enabled: rawAi.enabled !== false,
+        model: String(rawAi.model || DEFAULT_COURSE_CONFIG.aiConfig.model).trim() || "gemini-4-hydrogen",
+        proxyUrl: String(rawAi.proxyUrl || "").trim().replace(/\/+$/, ""),
+        sharedApiKey: String(rawAi.sharedApiKey || "").trim(),
+        shareKeyToClass: Boolean(rawAi.shareKeyToClass)
+      },
       updatedAt: Number(src.updatedAt) || 0
     };
   }
@@ -488,7 +507,7 @@
       return { ok: false, error: "僅限於自己所屬班級留言" };
     }
     const now = Date.now();
-    const roleId = ["boy", "girl", "dad", "mom", "passerby"].includes(postPayload.roleId)
+    const roleId = ["boy", "girl", "dad", "mom", "passerby", "teacher"].includes(postPayload.roleId)
       ? postPayload.roleId
       : (postPayload.roleId === "parent" ? "dad" : "passerby");
     const post = {
@@ -502,7 +521,7 @@
       name: String(postPayload.name || ""),
       gender: String(postPayload.gender || ""),
       isTeacher: Boolean(postPayload.isTeacher),
-      text: String(postPayload.text || "").trim().slice(0, 300),
+      text: String(postPayload.text || "").trim().slice(0, 900),
       createdAt: now
     };
 
@@ -575,7 +594,97 @@
     }
   }
 
-  // 教師專屬：即時並行彙整多班級 × 多單元之留言與互動紀錄（供轉換 Google Sheets / Docs）
+  // 延伸話題 AI 問答紀錄（以獨立 topic 儲存於同一班級隔離空間）
+  async function fetchExtQa(classCode, unitId, extId) {
+    const topicId = makeExtQaTopicId(classCode, unitId, extId);
+    if (!assertTopicAccess(topicId)) return [];
+    const data = await fetchThreadsHttp(topicId, true);
+    const items = Object.values((data && data.posts) || {}).sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+    return items;
+  }
+
+  async function publishExtQaEntry(classCode, unitId, extId, { user, question, answer, modelUsed }) {
+    const topicId = makeExtQaTopicId(classCode, unitId, extId);
+    if (!assertTopicAccess(topicId)) {
+      return { ok: false, error: "僅限於自己所屬班級提問" };
+    }
+    const payloadText = JSON.stringify({
+      q: String(question || "").trim().slice(0, 180),
+      a: String(answer || "").trim().slice(0, 600),
+      m: String(modelUsed || "")
+    });
+    return await publishPost(topicId, {
+      roleId: user.isTeacher ? "teacher" : (user.gender === "男" ? "boy" : (user.gender === "女" ? "girl" : "passerby")),
+      author: user.isTeacher ? "指導老師" : `${user.classCode}班 ${user.seat}號 ${user.name}`,
+      authorKey: user.isTeacher ? "TEACHER" : `${user.classCode}_${user.seat}_${user.studentId}`,
+      classCode: user.isTeacher ? classCode : user.classCode,
+      seat: user.seat,
+      name: user.name,
+      gender: user.gender || "",
+      isTeacher: Boolean(user.isTeacher),
+      text: payloadText
+    });
+  }
+
+  async function fetchMultiClassExtQa({ classCodes = [], unitIds = [], extMap = {}, onProgress = null } = {}) {
+    if (typeof window.isTeacherUser !== "function" || !window.isTeacherUser()) {
+      throw new Error("權限不足：此功能僅限指導老師使用");
+    }
+    const tasks = [];
+    classCodes.forEach((cls) => {
+      unitIds.forEach((uid) => {
+        const exts = extMap[uid] || [];
+        exts.forEach((ex) => {
+          tasks.push({
+            classCode: String(cls),
+            unitId: String(uid),
+            extId: ex.id,
+            extTitle: ex.title,
+            topicId: makeExtQaTopicId(cls, uid, ex.id)
+          });
+        });
+      });
+    });
+
+    const records = [];
+    let done = 0;
+    const BATCH = 12;
+    for (let i = 0; i < tasks.length; i += BATCH) {
+      const slice = tasks.slice(i, i + BATCH);
+      const results = await Promise.all(slice.map(async (t) => {
+        const data = await fetchThreadsHttp(t.topicId, true);
+        return { ...t, data };
+      }));
+      results.forEach((item) => {
+        const posts = Object.values((item.data && item.data.posts) || {});
+        posts.forEach((p) => {
+          let parsed = { q: p.text, a: "", m: "" };
+          try {
+            const obj = JSON.parse(p.text);
+            if (obj && typeof obj === "object" && "q" in obj) parsed = obj;
+          } catch (_) {}
+          records.push({
+            ...p,
+            classCode: p.classCode || item.classCode,
+            unitId: item.unitId,
+            extId: item.extId,
+            extTitle: item.extTitle,
+            question: parsed.q || "",
+            answer: parsed.a || "",
+            modelUsed: parsed.m || ""
+          });
+        });
+      });
+      done += slice.length;
+      if (typeof onProgress === "function") {
+        try { onProgress(done, tasks.length); } catch (_) {}
+      }
+    }
+    records.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    return { records, fetchedAt: Date.now() };
+  }
+
+  // 教師專屬：即時並行彙整多班級 × 多單元之留言與互動紀錄（含各單元與各角色統計）
   async function fetchMultiClassRecords({ classCodes = [], unitIds = [], promptKey = "t1", onProgress = null } = {}) {
     if (typeof window.isTeacherUser !== "function" || !window.isTeacherUser()) {
       throw new Error("權限不足：此功能僅限指導老師使用");
@@ -663,6 +772,9 @@
       unitThreadsEnabled: partial && partial.unitThreadsEnabled
         ? { ...partial.unitThreadsEnabled }
         : { ...(cachedCourseConfig.unitThreadsEnabled || {}) },
+      aiConfig: partial && partial.aiConfig
+        ? { ...(cachedCourseConfig.aiConfig || {}), ...partial.aiConfig }
+        : { ...(cachedCourseConfig.aiConfig || {}) },
       updatedAt: Date.now()
     });
     saveLocalCourseConfig(next);
@@ -728,11 +840,15 @@
     getActiveClassCode,
     setTeacherViewClass,
     makeTopicId,
+    makeExtQaTopicId,
     readLocalTopic,
     subscribeTopic,
     publishPost,
     sendReaction,
     resetTopic,
+    fetchExtQa,
+    publishExtQaEntry,
+    fetchMultiClassExtQa,
     fetchMultiClassRecords,
     getCourseConfig,
     isUnitThreadsEnabled,

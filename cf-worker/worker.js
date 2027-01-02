@@ -18,7 +18,7 @@ const CORS_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"
 };
 
-const VALID_ROLES = new Set(["boy", "girl", "dad", "mom", "parent", "passerby"]);
+const VALID_ROLES = new Set(["boy", "girl", "dad", "mom", "parent", "passerby", "teacher"]);
 const VALID_REACTIONS = new Set(["likes", "reposts", "anger"]);
 const PRESENCE_TTL_MS = 120 * 1000;
 
@@ -417,6 +417,67 @@ export default {
         engine: "Cloudflare Workers + SQLite Durable Objects + WebSocket Hibernation",
         serverTime: new Date().toISOString()
       });
+    }
+
+    if (url.pathname === "/api/ask-teacher" && request.method === "POST") {
+      if (!env.GEMINI_API_KEY) {
+        return jsonResp({ ok: false, error: "Worker 尚未設定 GEMINI_API_KEY Secret" }, 503);
+      }
+      try {
+        const body = await request.json();
+        const question = String(body.question || "").trim().slice(0, 180);
+        if (!question) return jsonResp({ ok: false, error: "問題不可為空白" }, 400);
+        const sys = [
+          "你是「小暖老師」，全校國中生最信任、幽默風趣又專業的台灣性教育女老師。",
+          "請以 120～190 字繁體中文口語簡單扼要、有趣、包容尊重地回答，絕不說教；涉及性暴力、約會暴力、外流勒索或意外懷孕時請溫柔附上 113／110／0800-25-7085 求助管道。"
+        ].join("\n");
+        const prompt = [
+          `【單元】${body.unitTitle || ""}`,
+          `【延伸話題】${body.extTitle || ""}`,
+          body.extStory ? `【情境】${body.extStory}` : "",
+          `【同學提問】${question}`
+        ].filter(Boolean).join("\n");
+
+        const candidates = [...new Set([String(body.model || "gemini-4-hydrogen"), "gemini-4-hydrogen", "gemini-3.8-flash"])];
+        let lastErr = "Gemini 呼叫失敗";
+        for (const model of candidates) {
+          const gRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": env.GEMINI_API_KEY,
+              "Api-Revision": "2026-05-20"
+            },
+            body: JSON.stringify({
+              model,
+              system_instruction: sys,
+              input: prompt,
+              store: false,
+              generation_config: { max_output_tokens: 480, thinking_level: "low" }
+            })
+          });
+          const gData = await gRes.json().catch(() => ({}));
+          if (gRes.ok) {
+            let answer = gData.output_text || "";
+            if (!answer && Array.isArray(gData.steps)) {
+              answer = gData.steps
+                .filter((s) => s && (s.type === "model_output" || !s.type) && Array.isArray(s.content))
+                .flatMap((s) => s.content)
+                .filter((p) => p && p.type === "text" && p.text)
+                .map((p) => p.text)
+                .join("")
+                .trim();
+            }
+            if (answer) return jsonResp({ ok: true, answer, modelUsed: model });
+          } else {
+            lastErr = (gData && gData.error && gData.error.message) || `HTTP ${gRes.status}`;
+            if (gRes.status === 401 || gRes.status === 403) break;
+          }
+        }
+        return jsonResp({ ok: false, error: lastErr }, 502);
+      } catch (err) {
+        return jsonResp({ ok: false, error: err && err.message ? err.message : "Proxy Error" }, 500);
+      }
     }
 
     let roomId = "cyhs-sexed-2026";
