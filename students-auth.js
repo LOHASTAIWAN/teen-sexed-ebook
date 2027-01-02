@@ -7,7 +7,7 @@
 
 const STUDENT_AUTH_SALT = "CYHS-YOUTH-COURT-1151013::";
 const STUDENT_SESSION_KEY = "sexed_ebook_verified_student_v1";
-const TEACHER_PASS_HASH = "4cfd9d60e534cc2e69b0c245";
+const TEACHER_PASS_HASH = "d5c5cc4f727653784c15deb9";
 
 const CLASS_OPTIONS = [
   { code: "301", alias: "901", grade: "中三（九年級）", label: "九年一班" },
