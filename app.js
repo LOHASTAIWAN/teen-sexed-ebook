@@ -548,26 +548,30 @@
     loadUnitExtQaFeeds(unit.id);
   }
 
-  // ==================== 延伸話題劇場 × 小暖老師統一回答 × Gemini 4 即時提問 ====================
+  // ==================== 延伸話題劇場 × 羊咩咩統一回答 × Gemini 即時提問 ====================
   function renderExtensionTopicsHtml(unit) {
     const extList = (window.SEXED_EXT_MAP && window.SEXED_EXT_MAP[unit.id]) || [];
     if (!extList.length) return "";
-    const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : { enabled: false, model: "gemini-4-hydrogen" };
+    const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : { enabled: false, model: "gemini-3.5-flash-lite" };
     const aiBadgeHtml = aiCfg.enabled
-      ? `<span class="ext-ai-badge">✨ 小暖老師 AI 已開放（${escapeHtml(aiCfg.model)}）</span>`
+      ? `<span class="ext-ai-badge">✨ 羊咩咩 AI 已開放（${escapeHtml(aiCfg.model)}）</span>`
       : (aiCfg.hasCredential
-          ? `<span class="ext-ai-badge warn">⏳ 今日待老師點一下「同意啟用 AI」即刻開放</span>`
+          ? `<span class="ext-ai-badge warn">⏳ 今日待老師點一下「同意啟用羊咩咩」即刻開放</span>`
           : `<span class="ext-ai-badge warn">⏳ 首次使用待老師一次綁定 Gemini API</span>`);
 
+    const sheepPickerHtml = window.SheepTeacherFX ? window.SheepTeacherFX.renderSheepStylePickerHtml() : "";
+    const curSheep = window.SheepTeacherFX ? window.SheepTeacherFX.getSelectedSheepStyle() : { shortName: "珍咩", emote: "🧋✨" };
+
     return `
-      <section class="ext-topics-wrap" id="extTopicsSection" aria-label="延伸痛點話題與小暖老師解答">
+      <section class="ext-topics-wrap" id="extTopicsSection" aria-label="延伸痛點話題與羊咩咩解答">
         <div class="ext-section-header">
           <div>
-            <h3 class="ext-section-title">🔥 延伸痛點話題劇場 × 小暖老師神回覆（本單元 2 則）</h3>
-            <div class="ext-section-sub">最貼近國中生真實日常的兩則情境故事，讀完還可以直接向「小暖老師」提問！</div>
+            <h3 class="ext-section-title">🔥 延伸痛點話題劇場 × 羊咩咩神回覆（本單元 2 則）</h3>
+            <div class="ext-section-sub">最貼近國中生真實日常的兩則情境故事，點一下「羊咩咩」還會眨眼賣萌＋發出搞笑真羊叫聲喔！</div>
           </div>
           ${aiBadgeHtml}
         </div>
+        ${sheepPickerHtml}
 
         <div class="ext-topics-list">
           ${extList.map((ext, idx) => `
@@ -584,21 +588,18 @@
               </div>
 
               <div class="teacher-reply-card">
-                <div class="teacher-avatar-frame" aria-hidden="true">
-                  <picture>
-                    <source srcset="assets/roles/teacher.webp?v=20270102-v14" type="image/webp" />
-                    <img src="assets/roles/teacher.png?v=20270102-v14" alt="小暖老師" loading="lazy" decoding="async" />
-                  </picture>
-                </div>
+                ${window.SheepTeacherFX
+                  ? window.SheepTeacherFX.renderSheepTeacherAvatarHtml(curSheep.id)
+                  : `<div class="teacher-avatar-frame"><img src="assets/sheep/zhenmei.png" alt="羊咩咩" /></div>`}
                 <div>
-                  <div class="teacher-reply-badge">👩‍🏫 小暖老師（幽默又最懂青少年的性教育女老師）統一神回覆</div>
+                  <div class="teacher-reply-badge">🐑 羊咩咩（幽默又最懂青少年的性教育女老師 · ${escapeHtml(curSheep.shortName)} ${escapeHtml(curSheep.emote)}）統一神回覆</div>
                   <p class="teacher-reply-text">${escapeHtml(ext.teacherAnswer)}</p>
                 </div>
               </div>
 
               <div class="ext-qa-box">
                 <div class="ext-qa-header">
-                  <span class="ext-qa-title">🙋‍♀️ 還有疑問嗎？直接向小暖老師提問（同班同學可一起看解答）</span>
+                  <span class="ext-qa-title">🙋‍♀️ 還有疑問嗎？直接向「羊咩咩」提問（同班同學可一起看解答）</span>
                 </div>
                 ${(ext.quickQuestions && ext.quickQuestions.length) ? `
                   <div class="ext-quick-chips">
@@ -614,14 +615,14 @@
                     id="extQaInput_${escapeHtml(ext.id)}"
                     class="ext-qa-input"
                     maxlength="180"
-                    placeholder="輸入你想問小暖老師的問題（簡單扼要、安全又保密）..."
+                    placeholder="輸入你想問羊咩咩的問題（簡單扼要、安全又保密）..."
                     onkeydown="if(event.key==='Enter'){event.preventDefault();askExtTeacher('${escapeHtml(unit.id)}','${escapeHtml(ext.id)}');}" />
                   <button type="button"
                     id="extQaBtn_${escapeHtml(ext.id)}"
                     class="btn btn-primary btn-sm"
                     style="min-height:40px;white-space:nowrap;"
                     onclick="askExtTeacher('${escapeHtml(unit.id)}','${escapeHtml(ext.id)}')">
-                    ✨ 問小暖老師
+                    🐑 問羊咩咩
                   </button>
                 </div>
                 <div class="ext-qa-feed" id="extQaFeed_${escapeHtml(ext.id)}">
@@ -634,6 +635,14 @@
       </section>
     `;
   }
+
+  window.selectSheepTeacherStyle = function (styleId) {
+    if (!window.SheepTeacherFX) return;
+    const style = window.SheepTeacherFX.setSelectedSheepStyle(styleId);
+    window.SheepTeacherFX.playSheepFunnyVoice(style.voice);
+    renderReader();
+    showToast(`🐑 羊咩咩已換裝為「${style.label}」！（點頭像隨時聽搞笑真羊叫）`);
+  };
 
   function renderExtQaFeedItems(items) {
     if (!items || !items.length) return "";
@@ -652,7 +661,7 @@
             🙋 ${escapeHtml(parsed.q)}
             <span class="ext-qa-q-meta">— ${escapeHtml(who)} · ${formatTime(item.createdAt)}</span>
           </div>
-          <div class="ext-qa-a">👩‍🏫 <b>小暖老師：</b>${escapeHtml(parsed.a || "（回覆載入中）")}
+          <div class="ext-qa-a">🐑 <b>羊咩咩：</b>${escapeHtml(parsed.a || "（回覆載入中）")}
             ${parsed.m ? `<div><span class="ext-qa-model-tag">⚡ Powered by ${escapeHtml(parsed.m)}</span></div>` : ""}
           </div>
         </div>
@@ -695,12 +704,12 @@
     const feedEl = document.getElementById(`extQaFeed_${extId}`);
     const question = String(inp ? inp.value : "").trim();
     if (!question) {
-      showToast("請先點選推薦問題或輸入你想問小暖老師的問題喔！");
+      showToast("請先點選推薦問題或輸入你想問羊咩咩的問題喔！");
       if (inp) inp.focus();
       return;
     }
     if (!user.isTeacher && Date.now() - lastExtAskAt < 5000) {
-      showToast("⏳ 小暖老師剛喝一口水，請間隔 5 秒再提問下一題喔！");
+      showToast("⏳ 羊咩咩剛喝一口珍奶，請間隔 5 秒再提問下一題喔！");
       return;
     }
 
@@ -711,7 +720,7 @@
     lastExtAskAt = Date.now();
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "⏳ 小暖老師回覆中...";
+      btn.textContent = "⏳ 羊咩咩回覆中...";
     }
 
     try {
@@ -738,13 +747,16 @@
       if (saved && saved.post) curList.push(saved.post);
       extQaCache[extId] = curList;
       if (feedEl) feedEl.innerHTML = renderExtQaFeedItems(curList);
-      showToast(`👩‍🏫 小暖老師已用 ${res.modelUsed} 回覆完成並同步存檔！`);
+      if (window.SheepTeacherFX) {
+        window.SheepTeacherFX.playSheepFunnyVoice(window.SheepTeacherFX.getSelectedSheepStyle().voice);
+      }
+      showToast(`🐑 羊咩咩已用 ${res.modelUsed} 回覆完成並同步存檔！`);
     } catch (err) {
       showToast(`⚠️ ${err.message || "提問失敗，請稍後再試"}`);
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = "✨ 問小暖老師";
+        btn.textContent = "🐑 問羊咩咩";
       }
     }
   };
@@ -1216,13 +1228,13 @@
         const ai = window.SexEdGemini.getEffectiveAiConfig();
         if (!ai.hasCredential) {
           quickAiBtn.className = "btn btn-sm";
-          quickAiBtn.textContent = "🔑 首次綁定小暖AI";
+          quickAiBtn.textContent = "🔑 首次綁定羊咩咩AI";
         } else if (ai.enabled) {
           quickAiBtn.className = "btn btn-sm btn-teal";
-          quickAiBtn.textContent = "👩‍🏫 小暖AI：今日已啟用";
+          quickAiBtn.textContent = "🐑 羊咩咩AI：今日已啟用";
         } else {
           quickAiBtn.className = "btn btn-sm btn-primary";
-          quickAiBtn.textContent = "✅ 點一下同意今日啟用AI";
+          quickAiBtn.textContent = "✅ 點一下同意今日啟用羊咩咩";
         }
       }
     }
@@ -1271,8 +1283,8 @@
     updateHeaderAuthUI();
     renderReader();
     showToast(nextEnabled
-      ? `✅ 已同意今日（${today}）開放全班向小暖老師提問（金鑰自動沿用免重輸）！`
-      : "⏸️ 已暫停小暖老師 AI 提問（金鑰已安全保留，明天按一下即可再啟用）！");
+      ? `✅ 已同意今日（${today}）開放全班向羊咩咩提問（金鑰自動沿用免重輸）！`
+      : "⏸️ 已暫停羊咩咩 AI 提問（金鑰已安全保留，明天按一下即可再啟用）！");
   };
 
   window.quickToggleCurrentUnitThreads = async function () {
@@ -1357,7 +1369,7 @@
     document.getElementById("teacherLockModeSelect").value = cfg.threadsLockMode || "readonly";
     document.getElementById("teacherCloudUrlInput").value = window.SexEdCloud.getCloudApiUrl();
 
-    // 載入 AI 小暖老師 Gemini 設定
+    // 載入 AI 羊咩咩 Gemini 設定
     const modelSel = document.getElementById("teacherGeminiModelSelect");
     const aiCfg = window.SexEdGemini ? window.SexEdGemini.getEffectiveAiConfig() : {};
     const localAi = window.SexEdGemini ? window.SexEdGemini.getLocalConfig() : {};
@@ -1402,11 +1414,11 @@
     const proxyVal = document.getElementById("teacherGeminiProxyInput")?.value.trim() || "";
     const modelVal = document.getElementById("teacherGeminiModelSelect")?.value || window.SexEdGemini.DEFAULT_MODEL;
     const badge = document.getElementById("teacherGeminiStatusBadge");
-    if (badge) badge.textContent = "⏳ 正在測試小暖老師 Gemini 連線...";
+    if (badge) badge.textContent = "⏳ 正在測試羊咩咩 Gemini 連線...";
     try {
       const r = await window.SexEdGemini.testConnection({ apiKey: keyVal, proxyUrl: proxyVal, model: modelVal });
       if (badge) badge.textContent = `✅ 連線成功！模型 ${r.modelUsed}（${r.ms} ms）`;
-      showToast(`👩‍🏫 連線成功（${r.modelUsed} · ${r.ms}ms）：${r.answer.slice(0, 48)}…`);
+      showToast(`🐑 連線成功（${r.modelUsed} · ${r.ms}ms）：${r.answer.slice(0, 48)}…`);
     } catch (err) {
       if (badge) badge.textContent = `❌ 測試失敗：${err.message}`;
       showToast(`❌ Gemini 連線失敗：${err.message}`);
@@ -1497,7 +1509,7 @@
     renderToc();
     renderReader();
     subscribeActiveTopic();
-    showToast(res.ok ? "💾 課程與 AI 小暖老師設定已即時同步至全班平板！" : "⚠️ 已先儲存本機，雲端連線恢復後自動同步。");
+    showToast(res.ok ? "💾 課程與羊咩咩 AI 設定已即時同步至全班平板！" : "⚠️ 已先儲存本機，雲端連線恢復後自動同步。");
   };
 
   window.testCloudWorkerBtn = async function () {
@@ -1993,13 +2005,13 @@
         keyword
       });
       if (!qaFiltered.length) {
-        previewEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">此範圍內目前尚無學生在延伸話題向小暖老師提問的紀錄。</div>`;
+        previewEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;">此範圍內目前尚無學生在延伸話題向羊咩咩提問的紀錄。</div>`;
         return;
       }
       previewEl.innerHTML = `
         <table class="export-preview-table">
           <thead>
-            <tr><th>班級／學生</th><th>單元與延伸話題</th><th>學生提問</th><th>小暖老師 Gemini 回覆</th><th>時間</th></tr>
+            <tr><th>班級／學生</th><th>單元與延伸話題</th><th>學生提問</th><th>羊咩咩 Gemini 回覆</th><th>時間</th></tr>
           </thead>
           <tbody>
             ${qaFiltered.slice(0, 100).map((r) => {

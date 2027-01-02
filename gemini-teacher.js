@@ -1,5 +1,5 @@
 /* ==========================================================================
-   青春期談談性 — AI 性教育女老師「小暖老師」Gemini API 引擎 (gemini-teacher.js v12)
+   青春期談談性 — AI 性教育女老師「羊咩咩」Gemini API 引擎 (gemini-teacher.js v15)
    - 依官方 Gemini API 規格串接 Interactions API (POST /v1beta/interactions)
    - 預設採用 Gemini 4 高速模型 `gemini-4-hydrogen`（若金鑰層級尚未開通自動無縫降級 `gemini-3.8-flash`）
    - 支援兩種安全連線模式：
@@ -31,7 +31,7 @@
   }
 
   const TEACHER_SYSTEM_INSTRUCTION = [
-    "你是「小暖老師」，全校國中生最信任、最受歡迎、幽默風趣又專業的台灣性教育女老師。",
+    "你是「羊咩咩」，全校國中生最信任、最受歡迎、幽默風趣又專業的台灣性教育女老師。",
     "請嚴格遵守以下回覆風格與原則：",
     "1. 【簡單扼要】每次回覆控制在 120～190 個中文字（2～3 短段即可），讓九年級生在平板上一眼看完不覺得長篇大論。",
     "2. 【有趣接地氣】使用親切自然的臺灣繁體中文口語，適度運用幽默生活譬喻幫青少年化解尷尬，禁止八股教科書腔與說教口吻。",
@@ -228,22 +228,22 @@
       extStory ? `【情境背景】${extStory}` : "",
       `【提問身分】${genderHint}`,
       `【同學提問】${question}`,
-      "請以「小暖老師」身分簡單扼要、幽默風趣、包容尊重地直接回答這位同學（120～190 字內，不用寫開頭問候頭銜如「親愛的同學你好」）。"
+      "請以「羊咩咩」女老師身分簡單扼要、幽默風趣、包容尊重地直接回答這位同學（120～190 字內，不用寫開頭問候頭銜如「親愛的同學你好」）。"
     ].filter(Boolean).join("\n");
   }
 
   async function askTeacher({ unitId, unitTitle, extId, extTitle, extStory, question, studentGender, overrideConfig = null }) {
     const cleanQ = String(question || "").trim().slice(0, 180);
-    if (!cleanQ) throw new Error("請先輸入你想問小暖老師的問題喔！");
+    if (!cleanQ) throw new Error("請先輸入你想問羊咩咩的問題喔！");
 
     const cfg = overrideConfig || getEffectiveAiConfig();
     if (!cfg.proxyUrl && !cfg.apiKey) {
-      const err = new Error("小暖老師尚未綁定 Gemini API 金鑰。請老師點選上方「👩‍🏫 小暖老師AI」一次貼上設定，之後永久免重打！");
+      const err = new Error("羊咩咩尚未綁定 Gemini API 金鑰。請老師點選上方「🐑 羊咩咩AI」一次貼上設定，之後永久免重打！");
       err.code = "NO_API_KEY";
       throw err;
     }
     if (!overrideConfig && !cfg.enabled) {
-      const err = new Error("今日尚未開放小暖老師即時提問喔！請通知老師點擊上方「👩‍🏫 同意今日啟用AI」一鍵開通！");
+      const err = new Error("今日尚未開放羊咩咩即時提問喔！請通知老師點擊上方「✅ 點一下同意今日啟用AI」一鍵開通！");
       err.code = "NOT_CONSENTED_TODAY";
       throw err;
     }
@@ -323,7 +323,7 @@
       extId: "test",
       extTitle: "開學破冰",
       extStory: "",
-      question: "小暖老師你好！請用兩句幽默的話跟九年級同學打招呼。",
+      question: "羊咩咩你好！請用兩句幽默的話跟九年級同學打招呼。",
       studentGender: "",
       overrideConfig: {
         apiKey: String(apiKey || "").trim(),

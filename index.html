@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20270102-v14.2" />
+  <link rel="stylesheet" href="styles.css?v=20270102-v15" />
 </head>
 <body class="gate-locked">
 
@@ -31,7 +31,7 @@
         <!-- 教師專用快捷區 -->
         <span id="teacherQuickControls" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm btn-danger" id="quickThreadsToggleBtn" onclick="quickToggleCurrentUnitThreads()">🔒 本單元：關閉</button>
-          <button type="button" class="btn btn-sm" id="quickAiConsentBtn" onclick="quickToggleDailyAiConsent()" title="金鑰永久記住免重打，點一下即同意開通今日全班小暖老師 AI 提問">👩‍🏫 同意今日啟用AI</button>
+          <button type="button" class="btn btn-sm" id="quickAiConsentBtn" onclick="quickToggleDailyAiConsent()" title="金鑰永久記住免重打，點一下即同意開通今日全班羊咩咩 AI 提問">🐑 同意今日啟用羊咩咩</button>
           <button type="button" class="btn btn-sm btn-teal" onclick="openTeacherRecordsModal()">📊 紀錄／匯出</button>
           <button type="button" class="btn btn-sm btn-primary" onclick="openTeacherModal()">⚙️ 設定</button>
         </span>
@@ -42,7 +42,7 @@
         <span id="userStatusPill" class="user-pill" style="display:none;"></span>
         <button type="button" class="btn btn-sm btn-ghost" id="logoutBtn" style="display:none;" onclick="logoutCurrentUser(true)" title="清除此平板登入資料（保留雲端討論紀錄）">登出</button>
 
-        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v14.2 | 2027-01-02</span>
+        <span class="version-stamp" id="versionStamp" title="網頁版本與最後更新時間">v15.0 | 2027-01-02</span>
       </div>
     </div>
     <div class="reading-progress-track">
@@ -214,9 +214,9 @@
       </div>
 
       <div class="teacher-setting-block">
-        <h4>👩‍🏫 4. AI 性教育女老師（小暖老師）Gemini API 設定</h4>
+        <h4>🐑 4. AI 性教育女老師「羊咩咩」Gemini API 設定</h4>
         <div style="font-size:0.78rem;color:var(--ink-muted);margin-bottom:10px;line-height:1.55;">
-          學生可在每單元的兩個延伸話題即時向「小暖老師」提問。系統優先使用 <b>Gemini 4 高速模型（gemini-4-hydrogen）</b>（若金鑰層級未開通則自動備援 <code>gemini-3.8-flash</code>），金鑰<b>絕不寫入 GitHub 公開程式碼</b>。
+          學生可在每單元的兩個延伸話題即時向「羊咩咩」提問。系統預設使用實測 1～3 秒秒回的 <b>Gemini 3.5 Flash-Lite</b>（可隨時切換 Gemini 4 Hydrogen 等模型），金鑰<b>絕不寫入 GitHub 公開程式碼</b>。
         </div>
         <div class="form-grid">
           <div class="form-field full">
@@ -247,7 +247,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <span id="teacherGeminiStatusBadge" style="font-size:0.78rem;font-weight:800;color:var(--indigo);">尚未設定金鑰</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-teal" onclick="testGeminiTeacherBtn()">🧪 測試小暖老師 Gemini 連線</button>
+            <button type="button" class="btn btn-sm btn-teal" onclick="testGeminiTeacherBtn()">🧪 測試羊咩咩 Gemini 連線</button>
             <button type="button" class="btn btn-sm btn-danger" onclick="clearSharedGeminiKeyBtn()">🗑️ 清除雲端金鑰</button>
           </div>
         </div>
@@ -277,7 +277,7 @@
       <div class="records-tabs" role="tablist" aria-label="教師紀錄視圖切換">
         <button type="button" class="records-tab-btn active" data-rtab="records" onclick="switchTeacherRecordsTab('records')">📋 各班學生討論紀錄（可篩選角色）</button>
         <button type="button" class="records-tab-btn" data-rtab="units" onclick="switchTeacherRecordsTab('units')">📚 各單元狀態與次數總覽（35單元）</button>
-        <button type="button" class="records-tab-btn" data-rtab="aiqa" onclick="switchTeacherRecordsTab('aiqa')">👩‍🏫 延伸話題 AI 提問紀錄</button>
+        <button type="button" class="records-tab-btn" data-rtab="aiqa" onclick="switchTeacherRecordsTab('aiqa')">🐑 延伸話題羊咩咩提問紀錄</button>
       </div>
 
       <div class="teacher-setting-block" style="margin-bottom:12px;">
@@ -349,17 +349,18 @@
 
   <!-- 共用教師密碼驗證模組（與少年法庭系統 100% 相同密碼） -->
   <script src="https://lohastaiwan.github.io/cyhs-teacher-auth/teacher-auth.js"></script>
-  <script src="students-auth.js?v=20270102-v14.2"></script>
-  <script src="sync-config.js?v=20270102-v14.2"></script>
-  <script src="cloud-sync.js?v=20270102-v14.2"></script>
-  <script src="data-ch3.js?v=20270102-v14.2"></script>
-  <script src="data-ch4a.js?v=20270102-v14.2"></script>
-  <script src="data-ch4b.js?v=20270102-v14.2"></script>
-  <script src="data-ext-ch3.js?v=20270102-v14.2"></script>
-  <script src="data-ext-ch4a.js?v=20270102-v14.2"></script>
-  <script src="data-ext-ch4b.js?v=20270102-v14.2"></script>
-  <script src="gemini-teacher.js?v=20270102-v14.2"></script>
-  <script src="app.js?v=20270102-v14.2"></script>
+  <script src="students-auth.js?v=20270102-v15"></script>
+  <script src="sync-config.js?v=20270102-v15"></script>
+  <script src="cloud-sync.js?v=20270102-v15"></script>
+  <script src="data-ch3.js?v=20270102-v15"></script>
+  <script src="data-ch4a.js?v=20270102-v15"></script>
+  <script src="data-ch4b.js?v=20270102-v15"></script>
+  <script src="data-ext-ch3.js?v=20270102-v15"></script>
+  <script src="data-ext-ch4a.js?v=20270102-v15"></script>
+  <script src="data-ext-ch4b.js?v=20270102-v15"></script>
+  <script src="sheep-teacher-fx.js?v=20270102-v15"></script>
+  <script src="gemini-teacher.js?v=20270102-v15"></script>
+  <script src="app.js?v=20270102-v15"></script>
   <script src="https://lohastaiwan.github.io/hub-return.js" defer></script>
 </body>
 </html>

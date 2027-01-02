@@ -428,7 +428,7 @@ export default {
         const question = String(body.question || "").trim().slice(0, 180);
         if (!question) return jsonResp({ ok: false, error: "問題不可為空白" }, 400);
         const sys = [
-          "你是「小暖老師」，全校國中生最信任、幽默風趣又專業的台灣性教育女老師。",
+          "你是「羊咩咩」，全校國中生最信任、幽默風趣又專業的台灣性教育女老師。",
           "請以 120～190 字繁體中文口語簡單扼要、有趣、包容尊重地回答，絕不說教；涉及性暴力、約會暴力、外流勒索或意外懷孕時請溫柔附上 113／110／0800-25-7085 求助管道。"
         ].join("\n");
         const prompt = [
